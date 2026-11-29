@@ -12,6 +12,7 @@ export {
 export {
   HTTP_BAD_REQUEST,
   HTTP_INTERNAL_SERVER_ERROR,
+  HTTP_NOT_FOUND,
   HTTP_OK,
   HTTP_TOO_MANY_REQUESTS,
 } from 'src/constants/http';

@@ -16,6 +16,7 @@ import { HTTP_BAD_REQUEST, HTTP_OK } from 'src/constants/mod';
 import {
   startTestDatabase,
   storeCoverageRun,
+  storeStockTokens,
   TEST_DATABASE_URL,
 } from 'src/test-utils/mod';
 
@@ -151,6 +152,100 @@ describe('the Runs list endpoint', () => {
         },
       ],
       totalRuns: 3,
+    });
+  });
+
+  test('serves the Stock Token counts of each Run from its stored Stock Tokens', async () => {
+    const coverageRun = await storeCoverageRun(pglite, {
+      id: 'exec_coverage_2026_11_14',
+      scheduledAt: '2026-11-14T02:00:00.000Z',
+      executedAt: '2026-11-14T02:04:20.000Z',
+    });
+    await storeCoverageRun(pglite, {
+      id: 'exec_coverage_2026_11_13',
+      scheduledAt: '2026-11-13T02:00:00.000Z',
+      executedAt: '2026-11-13T02:03:10.000Z',
+    });
+    await storeStockTokens(pglite, coverageRun, [
+      {
+        stockIssuer: 'xstocks',
+        assetId: '0xaapl',
+        issuerNetwork: 'Ethereum',
+        blockchain: 'ETH',
+        address: '0xaapl',
+        isListed: true,
+        chainStatus: 'enabled',
+        rangoPrice: 230,
+      },
+      {
+        stockIssuer: 'xstocks',
+        assetId: '0xtsla',
+        issuerNetwork: 'Ethereum',
+        blockchain: 'ETH',
+        address: '0xtsla',
+        isListed: true,
+        chainStatus: 'enabled',
+        rangoPrice: null,
+      },
+      {
+        stockIssuer: 'bstocks',
+        assetId: '0xmsft',
+        issuerNetwork: 'Ethereum',
+        blockchain: 'ETH',
+        address: '0xmsft',
+        isListed: false,
+        chainStatus: 'enabled',
+        rangoPrice: null,
+      },
+      {
+        stockIssuer: 'bstocks',
+        assetId: '0xnvda',
+        issuerNetwork: 'Ethereum',
+        blockchain: 'ETH',
+        address: '0xnvda',
+        isListed: false,
+        chainStatus: 'disabled',
+        rangoPrice: null,
+      },
+    ]);
+
+    const response = await fetchRuns('category=coverage&page=1');
+
+    expect(response.status).toBe(HTTP_OK);
+    const runsPage: RunsPage = await response.json();
+    expect(runsPage.runs[0]?.stockTokenCountsByScope).toEqual({
+      xstocks: {
+        listedOnEnabledChain: 2,
+        onEnabledOrUnsupportedChain: 2,
+        onDisabledChain: 0,
+        listedWithRangoPrice: 1,
+        listed: 2,
+        listedWithAllMetadata: 0,
+      },
+      bstocks: {
+        listedOnEnabledChain: 0,
+        onEnabledOrUnsupportedChain: 1,
+        onDisabledChain: 1,
+        listedWithRangoPrice: 0,
+        listed: 0,
+        listedWithAllMetadata: 0,
+      },
+      combined: {
+        listedOnEnabledChain: 2,
+        onEnabledOrUnsupportedChain: 3,
+        onDisabledChain: 1,
+        listedWithRangoPrice: 1,
+        listed: 2,
+        listedWithAllMetadata: 0,
+      },
+    });
+    expect(runsPage.runs[1]).toMatchObject({
+      runId: 'exec_coverage_2026_11_13',
+      stockTokenCountsByScope: {
+        xstocks: { onEnabledOrUnsupportedChain: 0, listed: 0 },
+        bstocks: { onEnabledOrUnsupportedChain: 0, listed: 0 },
+        combined: { onEnabledOrUnsupportedChain: 0, listed: 0 },
+      },
     });
   });
 

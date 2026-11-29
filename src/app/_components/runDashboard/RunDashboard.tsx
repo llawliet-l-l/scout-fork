@@ -14,6 +14,12 @@ export function RunDashboard(): ReactNode {
   return (
     <div className="flex flex-col gap-6">
       <CategoryTabs selectedCategoryId={category.id} />
+      {category.id === 'route-availability' && (
+        <p className="text-sm text-neutral-500">
+          Route Availability has no Report yet. Its quotes Runs are listed
+          below.
+        </p>
+      )}
       <RunList category={category} page={page} />
     </div>
   );

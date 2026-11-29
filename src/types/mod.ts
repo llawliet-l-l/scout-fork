@@ -10,7 +10,7 @@ export type {
   RunsPage,
   StockTokenCounts,
 } from 'src/types/runs';
-export type { StockIssuer } from 'src/types/sources';
+export type { DataSource, StockIssuer } from 'src/types/sources';
 export type {
   IssuerStockToken,
   StockTokenCoverage,

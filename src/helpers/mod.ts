@@ -6,4 +6,8 @@ export {
   getStockTokenCoverage,
   tryGetRangoChain,
 } from 'src/helpers/stockCoverage';
-export { isRecord, splitIntoChunks } from 'src/helpers/utils';
+export {
+  getAllowedValueOrNull,
+  isRecord,
+  splitIntoChunks,
+} from 'src/helpers/utils';

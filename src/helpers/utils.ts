@@ -10,6 +10,13 @@ export function splitIntoChunks<Item>(
   return chunks;
 }
 
+export function getAllowedValueOrNull<Value extends string>(
+  allowedValues: ReadonlyArray<Value>,
+  value: string | null,
+): Value | null {
+  return allowedValues.find((allowedValue) => allowedValue === value) ?? null;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }

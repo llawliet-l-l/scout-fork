@@ -6,6 +6,8 @@ import type { StockToken } from 'src/types/mod';
 
 export type StockTokenPageView = {
   filters: StockTokenFilters;
+  chainNames: string[];
+  matchingStockTokens: StockToken[];
   matchingCount: number;
   page: number;
   pageCount: number;

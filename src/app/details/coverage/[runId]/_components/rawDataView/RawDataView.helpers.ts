@@ -40,6 +40,8 @@ export function getStockTokenPageView(
 
   return {
     filters,
+    chainNames: getDistinctChainNames(stockTokens),
+    matchingStockTokens,
     matchingCount,
     page,
     pageCount,
@@ -113,6 +115,10 @@ function getMatchingStockTokens(
 
 function getChainName(stockToken: StockToken): string {
   return stockToken.blockchain ?? stockToken.issuerNetwork;
+}
+
+function getDistinctChainNames(stockTokens: StockToken[]): string[] {
+  return [...new Set(stockTokens.map(getChainName))].sort();
 }
 
 function getStockTokenPage(

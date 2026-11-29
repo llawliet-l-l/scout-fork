@@ -224,6 +224,24 @@ describe('the raw-data page URL', () => {
   });
 });
 
+describe('a raw-data filter change', () => {
+  test('goes back to page 1', () => {
+    const { filters, getHref } = getView('page=3&issuer=xstocks', STOCK_TOKENS);
+
+    const href = getHref({ ...filters, listing: 'listed' }, FIRST_PAGE);
+
+    expect(href).toBe('/details/coverage/run-1?issuer=xstocks&listed=listed');
+  });
+
+  test('removes a cleared filter', () => {
+    const { filters, getHref } = getView('issuer=xstocks&page=2', STOCK_TOKENS);
+
+    const href = getHref({ ...filters, stockIssuer: null }, FIRST_PAGE);
+
+    expect(href).toBe('/details/coverage/run-1');
+  });
+});
+
 describe('the raw-data page range label', () => {
   test.each([
     [
@@ -252,6 +270,12 @@ describe('the raw-data page range label', () => {
 });
 
 describe('the raw-data chain filter', () => {
+  test('offers the issuer network of a Stock Token with no Rango chain', () => {
+    const { chainNames } = getView('', STOCK_TOKENS);
+
+    expect(chainNames).toEqual(['ETH', 'Ink']);
+  });
+
   test('matches a Stock Token with no Rango chain by its issuer network', () => {
     const assetIds = getMatchingAssetIds('chain=Ink');
 

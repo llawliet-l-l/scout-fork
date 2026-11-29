@@ -1,0 +1,3 @@
+export const TENTHS_OF_PERCENT_PER_RATIO = 1000;
+
+export const TENTHS_PER_PERCENT = 10;

@@ -30,6 +30,7 @@ export {
 export {
   DATA_SOURCES,
   RANGO_SOURCE,
+  SOURCE_TITLE_BY_SOURCE,
   STOCK_ISSUERS,
 } from 'src/constants/sources';
 export { COVERAGE_DAILY_TOPIC } from 'src/constants/topics';

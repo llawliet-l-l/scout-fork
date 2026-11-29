@@ -3,10 +3,12 @@ import type { CoverageRun } from 'src/types/mod';
 
 import Link from 'next/link';
 
+import { CoverageReportTable } from 'src/app/_components/coverageReportTable/mod';
+import { buildCoverageReport } from 'src/app/_components/coverageRunRow/CoverageRunRow.helpers';
 import { getTimeAgoText, getUtcTimeText } from 'src/app/_lib/helpers';
 
 export function CoverageRunRow({
-  run: { runId, scheduledAt, executedAt },
+  run: { runId, scheduledAt, executedAt, stockTokenCountsByScope },
   isExpanded,
   onToggle,
   nowMs,
@@ -16,6 +18,12 @@ export function CoverageRunRow({
   onToggle: () => void;
   nowMs: number;
 }): ReactNode {
+  const report = buildCoverageReport(stockTokenCountsByScope);
+  const enabledMetrics = report.metrics.filter((metric) => metric.isEnabled);
+  const metMetricCount = enabledMetrics.filter(
+    (metric) => metric.measurementByScope.combined.outcome === 'met',
+  ).length;
+
   return (
     <li className="text-sm">
       <div className="flex items-center gap-4 pr-4 hover:bg-neutral-50">
@@ -36,6 +44,14 @@ export function CoverageRunRow({
           <span className="text-neutral-500">
             {getTimeAgoText(scheduledAt, nowMs)}
           </span>
+          <span
+            className={
+              metMetricCount === enabledMetrics.length
+                ? 'ml-auto rounded bg-green-50 px-2 py-0.5 text-green-800'
+                : 'ml-auto rounded bg-red-50 px-2 py-0.5 text-red-800'
+            }>
+            {metMetricCount}/{enabledMetrics.length} met
+          </span>
         </button>
         <Link
           href={`/details/coverage/${encodeURIComponent(runId)}`}
@@ -43,6 +59,11 @@ export function CoverageRunRow({
           Raw data
         </Link>
       </div>
+      {isExpanded && (
+        <div className="px-4 pb-4">
+          <CoverageReportTable report={report} />
+        </div>
+      )}
     </li>
   );
 }

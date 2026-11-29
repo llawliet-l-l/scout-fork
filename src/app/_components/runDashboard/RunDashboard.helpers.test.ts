@@ -29,6 +29,7 @@ describe('Run dashboard params', () => {
   test.each<[string, string]>([
     ['a missing category', 'page=1'],
     ['an unknown category', 'category=unknown&page=1'],
+    ['a category that is off', 'category=cost&page=1'],
   ])('reads %s as the first Benchmark Category', (_, query) => {
     const params = getRunDashboardParams(new URLSearchParams(query));
 

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { CoverageRunRow } from 'src/app/_components/coverageRunRow/mod';
+import { QuotesRunRow } from 'src/app/_components/quotesRunRow/mod';
 import { fetchRunsPage } from 'src/app/_components/runList/RunList.helpers';
 import { RetryAlert } from 'src/components/feedback/retryAlert/mod';
 import { FIRST_PAGE, RUNS_PER_PAGE } from 'src/constants/mod';
@@ -124,7 +125,7 @@ function RunRows({
             );
           }
           case 'quotes':
-            return null;
+            return <QuotesRunRow key={run.runId} run={run} nowMs={nowMs} />;
         }
       })}
     </ul>

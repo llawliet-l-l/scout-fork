@@ -1,6 +1,7 @@
 export type { IssuerStockToken, StockTokenCoverage } from 'src/types/mod';
 export { getChainAddressKey, getEvmChains } from 'src/helpers/chainAddresses';
 export { getRunDate } from 'src/helpers/dates';
+export { getRunDashboardPageHref } from 'src/helpers/runDashboard';
 export {
   getStockTokenCoverage,
   tryGetRangoChain,

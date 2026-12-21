@@ -1,3 +1,5 @@
+import type { run } from 'src/services/database/mod';
+
 export type BlobPut = {
   pathname: string;
   access: string | null;
@@ -17,6 +19,8 @@ type BStocksDeployment = {
   network: string;
   ca: string;
 };
+
+export type StoredRun = typeof run.$inferSelect;
 
 export type XStocksDeployment = {
   address: string;

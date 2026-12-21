@@ -1,4 +1,10 @@
-export type { ChainStatus, StockIssuer } from 'src/types/mod';
+export type {
+  BenchmarkCategory,
+  BenchmarkCategoryId,
+  ChainStatus,
+  StockIssuer,
+} from 'src/types/mod';
+export { BENCHMARK_CATEGORIES } from 'src/constants/benchmark';
 export {
   CHAIN_STATUSES,
   RANGO_CHAIN_BY_ISSUER_NETWORK,
@@ -6,9 +12,14 @@ export {
 export {
   HTTP_BAD_REQUEST,
   HTTP_INTERNAL_SERVER_ERROR,
+  HTTP_OK,
   HTTP_TOO_MANY_REQUESTS,
 } from 'src/constants/http';
-export { RUN_KINDS } from 'src/constants/runs';
+export {
+  PAGE_NUMBER_PATTERN,
+  RUNS_PER_PAGE,
+  RUN_KINDS,
+} from 'src/constants/runs';
 export {
   DATA_SOURCES,
   RANGO_SOURCE,

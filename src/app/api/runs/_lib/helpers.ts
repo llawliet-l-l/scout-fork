@@ -15,28 +15,47 @@ export async function findRunsPage(
   category: BenchmarkCategory,
   page: number,
 ): Promise<RunsPage> {
-  const { runRows, totalRuns } = await findRunRowsPage(category, page);
-  const stockTokenCountsByRunId = await findStockTokenCountsByRunId(
-    runRows.map(({ runId }) => runId),
-  );
-
-  return {
-    runs: runRows.map(({ runId, scheduledAt, executedAt }) => {
-      const stockTokenCountsByScope = stockTokenCountsByRunId[runId];
-      if (!stockTokenCountsByScope) {
-        throw new Error('A coverage Run on the page has no Stock Token counts');
-      }
+  switch (category.scheduleKind) {
+    case 'coverage': {
+      const { runRows, totalRuns } = await findRunRowsPage(category, page);
+      const stockTokenCountsByRunId = await findStockTokenCountsByRunId(
+        runRows.map(({ runId }) => runId),
+      );
 
       return {
-        kind: 'coverage',
-        runId,
-        scheduledAt: scheduledAt.toISOString(),
-        executedAt: executedAt.toISOString(),
-        stockTokenCountsByScope,
+        runs: runRows.map(({ runId, scheduledAt, executedAt }) => {
+          const stockTokenCountsByScope = stockTokenCountsByRunId[runId];
+          if (!stockTokenCountsByScope) {
+            throw new Error(
+              'A coverage Run on the page has no Stock Token counts',
+            );
+          }
+
+          return {
+            kind: 'coverage',
+            runId,
+            scheduledAt: scheduledAt.toISOString(),
+            executedAt: executedAt.toISOString(),
+            stockTokenCountsByScope,
+          };
+        }),
+        totalRuns,
       };
-    }),
-    totalRuns,
-  };
+    }
+    case 'quotes': {
+      const { runRows, totalRuns } = await findRunRowsPage(category, page);
+
+      return {
+        runs: runRows.map(({ runId, scheduledAt, executedAt }) => ({
+          kind: 'quotes',
+          runId,
+          scheduledAt: scheduledAt.toISOString(),
+          executedAt: executedAt.toISOString(),
+        })),
+        totalRuns,
+      };
+    }
+  }
 }
 
 async function findRunRowsPage(

@@ -39,6 +39,7 @@ export {
 export {
   storeCoverageRun,
   storeNativeCoins,
+  storeQuotesRun,
   storeStockTokens,
 } from 'src/test-utils/seeder';
 export { server } from 'src/test-utils/server';

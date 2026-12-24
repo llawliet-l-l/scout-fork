@@ -6,10 +6,13 @@ import { startTestDatabase } from 'src/test-utils/database';
 import {
   storeCoverageRun,
   storeNativeCoins,
+  storeQuotesRun,
   storeStockTokens,
 } from 'src/test-utils/seeder';
 
 const COVERAGE_RUN_ID = 'exec_coverage_2026_11_14';
+const QUOTES_RUN_ID = 'exec_quotes_2026_11_14_pm';
+const QUOTES_RUN_TEST_CASE_COUNT = 7;
 const ETH_DECIMALS = 18;
 const ETH_PRICE = 3105.42;
 
@@ -20,6 +23,33 @@ beforeEach(async () => {
 });
 
 describe('the test seeder', () => {
+  test('stores a planned quotes Run with its coverage Run id and Test Case count', async () => {
+    await storeCoverageRun(pglite, {
+      id: COVERAGE_RUN_ID,
+      scheduledAt: '2026-11-14T02:00:00.000Z',
+    });
+
+    await storeQuotesRun(pglite, {
+      id: QUOTES_RUN_ID,
+      scheduledAt: '2026-11-14T14:00:00.000Z',
+      coverageRunId: COVERAGE_RUN_ID,
+      testCaseCount: QUOTES_RUN_TEST_CASE_COUNT,
+    });
+
+    const { rows } = await pglite.query(
+      `select kind, coverage_run_id, test_case_count
+       from run join quotes_run on quotes_run.id = run.id where run.id = $1`,
+      [QUOTES_RUN_ID],
+    );
+    expect(rows).toEqual([
+      {
+        kind: 'quotes',
+        coverage_run_id: COVERAGE_RUN_ID,
+        test_case_count: QUOTES_RUN_TEST_CASE_COUNT,
+      },
+    ]);
+  });
+
   test("stores a coverage Run's Stock Tokens with their Stock Issuer as their source", async () => {
     const coverageRun = await storeCoverageRun(pglite, {
       id: COVERAGE_RUN_ID,

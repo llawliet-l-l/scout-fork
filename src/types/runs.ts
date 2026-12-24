@@ -1,7 +1,7 @@
 import type { RUN_KINDS } from 'src/constants/mod';
 import type { StockIssuer } from 'src/types/sources';
 
-type Run = CoverageRun;
+type Run = CoverageRun | QuotesRun;
 
 export type CoverageRun = {
   kind: 'coverage';
@@ -9,6 +9,14 @@ export type CoverageRun = {
   scheduledAt: string;
   executedAt: string;
   stockTokenCountsByScope: Readonly<Record<ReportScope, StockTokenCounts>>;
+};
+
+export type QuotesRun = {
+  kind: 'quotes';
+  runId: string;
+  scheduledAt: string;
+  executedAt: string;
+  stockTokenCountsByScope?: never;
 };
 
 export type RunsPage = {

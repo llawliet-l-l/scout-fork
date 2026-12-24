@@ -10,4 +10,22 @@ export const BENCHMARK_CATEGORIES: readonly [
     scheduleKind: 'coverage',
     isEnabled: true,
   },
+  {
+    id: 'route-availability',
+    title: 'Route Availability',
+    scheduleKind: 'quotes',
+    isEnabled: true,
+  },
+  {
+    id: 'cost',
+    title: 'Cost',
+    scheduleKind: 'quotes',
+    isEnabled: false,
+  },
+  {
+    id: 'performance',
+    title: 'Performance',
+    scheduleKind: 'quotes',
+    isEnabled: false,
+  },
 ];

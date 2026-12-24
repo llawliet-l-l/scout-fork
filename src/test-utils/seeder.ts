@@ -4,12 +4,22 @@ import type { StoredRun } from 'src/test-utils/types';
 import { drizzle } from 'drizzle-orm/pglite';
 
 import { RANGO_SOURCE } from 'src/constants/mod';
-import { run, sourceToken, stockCoverage } from 'src/services/database/mod';
+import {
+  quotesRun,
+  run,
+  sourceToken,
+  stockCoverage,
+} from 'src/services/database/mod';
 
 type CoverageRunSeed = Pick<StoredRun, 'id'> & {
   scheduledAt: string;
   executedAt?: string;
 };
+
+type QuotesRunSeed = Pick<StoredRun, 'id'> &
+  Pick<typeof quotesRun.$inferSelect, 'coverageRunId' | 'testCaseCount'> & {
+    scheduledAt: string;
+  };
 
 type StockTokenSeed = Pick<
   typeof stockCoverage.$inferSelect,
@@ -49,6 +59,28 @@ export async function storeCoverageRun(
     executedAt: new Date(seed.executedAt ?? seed.scheduledAt),
   };
   await drizzle({ client: pglite }).insert(run).values(storedRun);
+
+  return storedRun;
+}
+
+export async function storeQuotesRun(
+  pglite: PGlite,
+  seed: QuotesRunSeed,
+): Promise<StoredRun> {
+  const scheduledAt = new Date(seed.scheduledAt);
+  const storedRun: StoredRun = {
+    id: seed.id,
+    kind: 'quotes',
+    scheduledAt,
+    executedAt: scheduledAt,
+  };
+  const database = drizzle({ client: pglite });
+  await database.insert(run).values(storedRun);
+  await database.insert(quotesRun).values({
+    id: seed.id,
+    coverageRunId: seed.coverageRunId,
+    testCaseCount: seed.testCaseCount,
+  });
 
   return storedRun;
 }

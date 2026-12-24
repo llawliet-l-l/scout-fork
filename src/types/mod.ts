@@ -12,6 +12,7 @@ export type {
 export type { RunDashboardParams } from 'src/types/runDashboard';
 export type {
   CoverageRun,
+  QuotesRun,
   ReportScope,
   RunsPage,
   StockTokenCounts,

@@ -15,6 +15,7 @@ import { HTTP_NOT_FOUND, HTTP_OK } from 'src/constants/mod';
 import {
   startTestDatabase,
   storeCoverageRun,
+  storeQuotesRun,
   storeStockTokens,
   TEST_DATABASE_URL,
 } from 'src/test-utils/mod';
@@ -24,6 +25,8 @@ const TSLAX_RANGO_DECIMALS = 0;
 const TSLAX_RANGO_LOGO = 'https://rango.test/logos/tslax.png';
 const SEEDED_RUN_ID = 'exec_coverage_2026_11_14';
 const OTHER_RUN_ID = 'exec_coverage_2026_11_13';
+const QUOTES_RUN_ID = 'exec_quotes_2026_11_14';
+const QUOTES_RUN_TEST_CASE_COUNT = 6;
 
 let GET: typeof StockTokensGet;
 let pglite: PGlite;
@@ -155,6 +158,24 @@ describe('the Run Stock Tokens endpoint', () => {
     });
 
     const response = await fetchStockTokens('exec_unknown');
+
+    expect(response.status).toBe(HTTP_NOT_FOUND);
+    expect(await response.json()).toMatchObject({ error: expect.any(String) });
+  });
+
+  test('answers a quotes Run with a 404', async () => {
+    await storeCoverageRun(pglite, {
+      id: SEEDED_RUN_ID,
+      scheduledAt: '2026-11-14T02:00:00.000Z',
+    });
+    await storeQuotesRun(pglite, {
+      id: QUOTES_RUN_ID,
+      scheduledAt: '2026-11-14T03:00:00.000Z',
+      coverageRunId: SEEDED_RUN_ID,
+      testCaseCount: QUOTES_RUN_TEST_CASE_COUNT,
+    });
+
+    const response = await fetchStockTokens(QUOTES_RUN_ID);
 
     expect(response.status).toBe(HTTP_NOT_FOUND);
     expect(await response.json()).toMatchObject({ error: expect.any(String) });

@@ -123,6 +123,8 @@ function RunRows({
               />
             );
           }
+          case 'quotes':
+            return null;
         }
       })}
     </ul>

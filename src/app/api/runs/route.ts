@@ -10,10 +10,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request): Promise<Response> {
   const { searchParams } = new URL(request.url);
   const categoryId = searchParams.get('category');
-  const category = BENCHMARK_CATEGORIES.find(({ id }) => id === categoryId);
+  const category = BENCHMARK_CATEGORIES.find(
+    ({ id, isEnabled }) => isEnabled && id === categoryId,
+  );
   if (!category) {
     return Response.json(
-      { error: 'category must name a Benchmark Category' },
+      { error: 'category must name an enabled Benchmark Category' },
       { status: HTTP_BAD_REQUEST },
     );
   }

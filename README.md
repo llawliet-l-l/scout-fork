@@ -18,6 +18,11 @@ Private Vercel Blob holds only error logs: a failed Delivery saves its error und
 
 ## Pages and routes
 
+| Page                        | What it shows                                                       |
+| --------------------------- | ------------------------------------------------------------------- |
+| `/`                         | Runs by Benchmark Category; coverage Runs expand into their Report. |
+| `/details/coverage/[runId]` | A coverage Run's Stock Tokens, with filters and downloads.          |
+
 | Route                                | What it does                                           |
 | ------------------------------------ | ------------------------------------------------------ |
 | `GET /api/runs`                      | Lists a Benchmark Category's Runs, one page at a time. |

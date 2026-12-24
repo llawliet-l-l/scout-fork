@@ -4,18 +4,22 @@ Scout is a benchmark of Rango's token coverage and routing as a B2C Customer exp
 
 ## Setup
 
-Use Node 24, then run `corepack enable` and `yarn install`.
-
-| Command          | What it does                                          |
-| ---------------- | ----------------------------------------------------- |
-| `yarn dev`       | Starts the dev server at <http://localhost:3000>.     |
-| `yarn build`     | Builds the production app.                            |
-| `yarn lint`      | Runs ESLint.                                          |
-| `yarn typecheck` | Generates Next's route types and runs `tsc --noEmit`. |
-| `yarn test`      | Runs the vitest suite once.                           |
-| `yarn format`    | Formats every file with Prettier.                     |
+Use Node 24. Run `corepack enable` and `yarn install`, copy `.env.example` to `.env.local` and fill it in, then run `yarn dev`.
+Other commands are in `package.json`.
 
 ## Deploys
 
-GitHub Actions runs the Vercel CLI: pull requests get preview deploys and `main` deploys to production.
-It needs the GitHub secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `DATABASE_URL`.
+GitHub Actions deploys pull requests to preview and `main` to production.
+
+## Storage
+
+Parsed rows stay in Postgres; raw responses are not kept.
+Private Vercel Blob holds only error logs: a failed Delivery saves its error under `errors/`.
+
+## Pages and routes
+
+| Route                                | What it does                                           |
+| ------------------------------------ | ------------------------------------------------------ |
+| `GET /api/runs`                      | Lists a Benchmark Category's Runs, one page at a time. |
+| `GET /api/runs/[runId]/stock-tokens` | Returns a coverage Run's Stock Tokens.                 |
+| `POST /api/queues/coverage-daily`    | Daily at 02:00 UTC: records a coverage Run.            |

@@ -8,9 +8,13 @@ import type {
   TransactionType,
 } from 'rango-sdk';
 import type { recordCoverageRun as RecordCoverageRun } from 'src/app/api/queues/coverage-daily/_lib/helpers';
-import type { XStocksAsset, XStocksDeployment } from 'src/test-utils/mod';
+import type {
+  BStocksAsset,
+  XStocksAsset,
+  XStocksDeployment,
+} from 'src/test-utils/mod';
 
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import {
   afterAll,
   beforeAll,
@@ -23,6 +27,8 @@ import {
 
 import { HTTP_INTERNAL_SERVER_ERROR } from 'src/constants/mod';
 import {
+  buildBStocksStockList,
+  serveBStocksStockList,
   server,
   serveXStocksStockList,
   startTestDatabase,
@@ -39,6 +45,8 @@ const RANGO_API_KEY = 'test-rango-api-key';
 const RANGO_API_BASE_URL = 'https://rango.test';
 const RANGO_METADATA_URL = `${RANGO_API_BASE_URL}/meta/compact`;
 const XSTOCKS_ASSETS_URL = 'https://api.xstocks.fi/api/v2/public/assets';
+const BSTOCKS_TOKENISED_ASSETS_URL =
+  'https://www.binance.com/bapi/asset/v2/public/asset/asset/get-tokenised-asset';
 
 type CompactToken = Omit<RangoCompactToken, 'a'> &
   Partial<Pick<RangoCompactToken, 'a'>>;
@@ -113,6 +121,7 @@ afterAll(() => {
 beforeEach(async () => {
   pglite = await startTestDatabase();
   serveXStocksStockList([[]]);
+  serveBStocksStockList(buildBStocksStockList([]));
 });
 
 function serveRangoMetadata(metadata: JsonBodyType): URL[] {
@@ -750,6 +759,281 @@ describe('xStocks coverage', () => {
   });
 });
 
+const TSLAB_CODE = 'TSLAB';
+const BRKBB_CODE = 'BRKBB';
+const TSLAB_BSC_ADDRESS = '0x5b1910eaad6450e50f816082aa078c41f10c292f';
+const BRKBB_BSC_ADDRESS = '0xd42890342929f9ee362a8de900b638bc10095346';
+const TSLAB_CHECKSUM_ADDRESS = '0x5B1910EAAD6450E50F816082AA078C41F10C292F';
+const LOOK_ALIKE_BSC_ADDRESS = '0x00000000000000000000000000000000000ab1e5';
+const TSLAB_RANGO_PRICE = 389.01;
+const BSC_TSLAB = {
+  b: 'BSC',
+  a: TSLAB_BSC_ADDRESS,
+  s: 'TSLAB',
+  d: 18,
+  i: 'https://rango.test/tslab.png',
+  p: TSLAB_RANGO_PRICE,
+} satisfies CompactToken;
+const UNPRICED_BSC_BRKBB = {
+  b: 'BSC',
+  a: BRKBB_BSC_ADDRESS,
+  s: 'BRKBB',
+  d: 18,
+  i: 'https://rango.test/brkbb.png',
+} satisfies CompactToken;
+
+const ENABLED_BSC = {
+  name: 'BSC',
+  type: 'EVM',
+  enabled: true,
+} satisfies MetadataBlockchain;
+const DISABLED_BSC = {
+  ...ENABLED_BSC,
+  enabled: false,
+} satisfies MetadataBlockchain;
+
+function buildBStocksAsset(
+  assetCode: string,
+  underlyingTicker: string,
+  address: string,
+  network = 'BSC',
+): BStocksAsset {
+  return {
+    assetCode,
+    assetName: `${underlyingTicker} (bStocks)`,
+    uq: underlyingTicker,
+    caList: [{ network, ca: address }],
+  };
+}
+
+const BSTOCKS_MATCHING_CASES: ReadonlyArray<
+  [
+    string,
+    MetadataBlockchain,
+    CompactToken,
+    string,
+    { is_listed: boolean; chain_status: string },
+  ]
+> = [
+  [
+    'the exact address',
+    ENABLED_BSC,
+    BSC_TSLAB,
+    TSLAB_BSC_ADDRESS,
+    { is_listed: true, chain_status: 'enabled' },
+  ],
+  [
+    'a checksum-cased address',
+    ENABLED_BSC,
+    BSC_TSLAB,
+    TSLAB_CHECKSUM_ADDRESS,
+    { is_listed: true, chain_status: 'enabled' },
+  ],
+  [
+    'a symbol-only look-alike',
+    ENABLED_BSC,
+    { ...BSC_TSLAB, a: LOOK_ALIKE_BSC_ADDRESS },
+    TSLAB_BSC_ADDRESS,
+    { is_listed: false, chain_status: 'enabled' },
+  ],
+  [
+    'a chain Rango does not enable',
+    DISABLED_BSC,
+    BSC_TSLAB,
+    TSLAB_BSC_ADDRESS,
+    { is_listed: true, chain_status: 'disabled' },
+  ],
+];
+
+describe('bStocks coverage', () => {
+  beforeEach(() => {
+    serveRangoMetadata(RANGO_METADATA);
+  });
+
+  test('records one coverage row per bStocks deployment with its asset code as issuer symbol, BSC, Rango Price, symbol, decimals and logo, at the Stock List fetch', async () => {
+    serveRangoMetadata(
+      buildStockMetadata(
+        [ENABLED_BSC],
+        [BSC_TSLAB, { ...UNPRICED_BSC_BRKBB, d: 0 }],
+      ),
+    );
+    serveBStocksStockList(
+      buildBStocksStockList([
+        buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS),
+        buildBStocksAsset(BRKBB_CODE, 'BRK.B', BRKBB_BSC_ADDRESS),
+        buildBStocksAsset('NVDAB', 'NVDA', LOOK_ALIKE_BSC_ADDRESS),
+      ]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const sharedColumns = {
+      coverage_run_id: FIRST_EXECUTION_ID,
+      stock_issuer: 'bstocks',
+      issuer_network: 'BSC',
+      blockchain: 'BSC',
+      chain_status: 'enabled',
+      source: 'bstocks',
+      fetched_at: expect.any(Date),
+    };
+    expect(await findStockCoverage()).toEqual([
+      {
+        ...sharedColumns,
+        asset_id: BRKBB_CODE,
+        issuer_symbol: BRKBB_CODE,
+        address: BRKBB_BSC_ADDRESS,
+        is_listed: true,
+        rango_price: null,
+        rango_symbol: 'BRKBB',
+        rango_decimals: 0,
+        rango_logo: 'https://rango.test/brkbb.png',
+      },
+      {
+        ...sharedColumns,
+        asset_id: 'NVDAB',
+        issuer_symbol: 'NVDAB',
+        address: LOOK_ALIKE_BSC_ADDRESS,
+        is_listed: false,
+        rango_price: null,
+        rango_symbol: null,
+        rango_decimals: null,
+        rango_logo: null,
+      },
+      {
+        ...sharedColumns,
+        asset_id: TSLAB_CODE,
+        issuer_symbol: TSLAB_CODE,
+        address: TSLAB_BSC_ADDRESS,
+        is_listed: true,
+        rango_price: TSLAB_RANGO_PRICE,
+        rango_symbol: 'TSLAB',
+        rango_decimals: 18,
+        rango_logo: 'https://rango.test/tslab.png',
+      },
+    ]);
+  });
+
+  test.each(BSTOCKS_MATCHING_CASES)(
+    'judges a bStocks Stock Token against %s',
+    async (_, bscBlockchain, snapshotToken, address, expectedStatus) => {
+      serveRangoMetadata(buildStockMetadata([bscBlockchain], [snapshotToken]));
+      serveBStocksStockList(
+        buildBStocksStockList([buildBStocksAsset(TSLAB_CODE, 'TSLA', address)]),
+      );
+
+      await recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      );
+
+      const coverage = await findStockCoverage();
+      expect(
+        coverage.map(({ is_listed, chain_status }) => ({
+          is_listed,
+          chain_status,
+        })),
+      ).toEqual([expectedStatus]);
+    },
+  );
+
+  test('fails the run without recording it when a bStocks deployment is on an unmapped network', async () => {
+    serveBStocksStockList(
+      buildBStocksStockList([
+        buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS, 'opBNB'),
+      ]),
+    );
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toThrow('opBNB');
+
+    expect(await findAllRuns()).toEqual([]);
+    expect(await findStockCoverage()).toEqual([]);
+  });
+
+  test('fails the run without recording it when bStocks answers with a code other than success', async () => {
+    serveBStocksStockList({
+      code: '100001',
+      message: 'Request blocked',
+      messageDetail: null,
+      data: null,
+      success: false,
+    });
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toThrow(
+      'bStocks tokenised-asset request failed with code 100001, message: Request blocked, messageDetail: null',
+    );
+
+    expect(await findAllRuns()).toEqual([]);
+  });
+
+  test('fails the run without recording it when the bStocks envelope has a malformed success flag', async () => {
+    serveBStocksStockList({
+      code: '000000',
+      message: null,
+      messageDetail: null,
+      data: [buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS)],
+      success: 'true',
+    });
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toThrow(
+      'bStocks tokenised-asset response has an unexpected shape',
+    );
+
+    expect(await findAllRuns()).toEqual([]);
+  });
+
+  test.each<[string, BStocksAsset['caList']]>([
+    ['no caList entry', []],
+    [
+      'two caList entries',
+      [
+        { network: 'BSC', ca: TSLAB_BSC_ADDRESS },
+        { network: 'BSC', ca: LOOK_ALIKE_BSC_ADDRESS },
+      ],
+    ],
+  ])(
+    'fails the run without recording it when a bStocks asset has %s',
+    async (_, caList) => {
+      serveBStocksStockList(
+        buildBStocksStockList([
+          {
+            ...buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS),
+            caList,
+          },
+        ]),
+      );
+
+      await expect(
+        recordCoverageRun(
+          buildScheduleMessage(FIRST_EXECUTION_ID),
+          buildMessageMetadata(),
+        ),
+      ).rejects.toThrow(
+        'bStocks tokenised-asset response has an unexpected shape',
+      );
+
+      expect(await findAllRuns()).toEqual([]);
+    },
+  );
+});
+
 function serveFailingSource(url: string): void {
   server.use(
     http.get(
@@ -769,6 +1053,10 @@ const REJECTED_SOURCE_CASES: ReadonlyArray<[string, () => void]> = [
     () => serveFailingSource(XSTOCKS_ASSETS_URL),
   ],
   [
+    'the bStocks Stock List request fails',
+    () => serveFailingSource(BSTOCKS_TOKENISED_ASSETS_URL),
+  ],
+  [
     'an xStocks deployment is on an unmapped network',
     () =>
       serveXStocksStockList([
@@ -778,6 +1066,15 @@ const REJECTED_SOURCE_CASES: ReadonlyArray<[string, () => void]> = [
           ]),
         ],
       ]),
+  ],
+  [
+    'a bStocks deployment is on an unmapped network',
+    () =>
+      serveBStocksStockList(
+        buildBStocksStockList([
+          buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS, 'opBNB'),
+        ]),
+      ),
   ],
 ];
 
@@ -796,6 +1093,61 @@ describe('a coverage Run with a rejected source', () => {
       ).rejects.toThrow();
 
       expect(await findEveryRowAsText()).toEqual([]);
+    },
+  );
+});
+
+const SLOW_SOURCE_DELAY_MS = 50;
+
+function serveSlowSource(url: string): void {
+  server.use(
+    http.get(url, async () => {
+      await delay(SLOW_SOURCE_DELAY_MS);
+    }),
+  );
+}
+
+async function findFetchedAtMs(source: string): Promise<number> {
+  const { rows } = await pglite.query<{ fetched_at: Date }>(
+    'select fetched_at from stock_coverage where source = $1',
+    [source],
+  );
+
+  return Number(rows[0]?.fetched_at);
+}
+
+const SLOW_SOURCE_CASES: ReadonlyArray<[string, string, string, string]> = [
+  ['xStocks Stock List', XSTOCKS_ASSETS_URL, 'xstocks', 'bstocks'],
+  ['bStocks Stock List', BSTOCKS_TOKENISED_ASSETS_URL, 'bstocks', 'xstocks'],
+];
+
+describe('the fetched_at of each Stock List', () => {
+  test.each(SLOW_SOURCE_CASES)(
+    'is later for the %s when that source answers last',
+    async (_, slowSourceUrl, slowSource, fastSource) => {
+      serveRangoMetadata(RANGO_METADATA);
+      serveXStocksStockList([
+        [
+          buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+            buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+          ]),
+        ],
+      ]);
+      serveBStocksStockList(
+        buildBStocksStockList([
+          buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS),
+        ]),
+      );
+      serveSlowSource(slowSourceUrl);
+
+      await recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      );
+
+      expect(await findFetchedAtMs(slowSource)).toBeGreaterThan(
+        await findFetchedAtMs(fastSource),
+      );
     },
   );
 });

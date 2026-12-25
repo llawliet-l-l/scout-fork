@@ -10,7 +10,9 @@ import { getStockTokenCoverage, splitIntoChunks } from 'src/helpers/mod';
 import { getDatabase, run, stockCoverage } from 'src/services/database/mod';
 import { getLegacyRangoClient } from 'src/services/rango/mod';
 import {
+  convertBStocksStockListToStockTokens,
   convertXStocksStockListToStockTokens,
+  fetchBStocksStockList,
   fetchXStocksStockList,
 } from 'src/services/stockLists/mod';
 
@@ -20,23 +22,32 @@ export async function recordCoverageRun(
 ): Promise<void> {
   const executedAt = new Date();
   const database = getDatabase();
-  const [rangoMetadata, { pages: xStocksPages, fetchedAt: xStocksFetchedAt }] =
-    await Promise.all([
-      getLegacyRangoClient().getAllMetadata(),
-      fetchXStocksStockList().then((pages) => ({
-        pages,
-        fetchedAt: new Date(),
-      })),
-    ]);
+  const [
+    rangoMetadata,
+    { fetched: xStocksPages, fetchedAt: xStocksFetchedAt },
+    { fetched: bStocksStockList, fetchedAt: bStocksFetchedAt },
+  ] = await Promise.all([
+    getLegacyRangoClient().getAllMetadata(),
+    runFetchAndGetFetchedAt(fetchXStocksStockList),
+    runFetchAndGetFetchedAt(fetchBStocksStockList),
+  ]);
 
   const xStocksCoverage = getStockTokenCoverage(
     convertXStocksStockListToStockTokens(xStocksPages),
+    rangoMetadata,
+  );
+  const bStocksCoverage = getStockTokenCoverage(
+    convertBStocksStockListToStockTokens(bStocksStockList),
     rangoMetadata,
   );
   const stockCoverageRows = [
     ...buildStockCoverageRows(xStocksCoverage, {
       coverageRunId: message.executionId,
       fetchedAt: xStocksFetchedAt,
+    }),
+    ...buildStockCoverageRows(bStocksCoverage, {
+      coverageRunId: message.executionId,
+      fetchedAt: bStocksFetchedAt,
     }),
   ];
 
@@ -51,6 +62,14 @@ export async function recordCoverageRun(
       database.insert(stockCoverage).values(rows).onConflictDoNothing(),
     ),
   ]);
+}
+
+async function runFetchAndGetFetchedAt<Fetched>(
+  fetchSource: () => Promise<Fetched>,
+): Promise<{ fetched: Fetched; fetchedAt: Date }> {
+  const fetched = await fetchSource();
+
+  return { fetched, fetchedAt: new Date() };
 }
 
 function buildStockCoverageRows(

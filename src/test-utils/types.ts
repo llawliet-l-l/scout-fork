@@ -6,6 +6,18 @@ export type BlobPut = {
   body: Buffer;
 };
 
+export type BStocksAsset = {
+  assetCode: string;
+  assetName: string;
+  uq: string;
+  caList: BStocksDeployment[];
+};
+
+type BStocksDeployment = {
+  network: string;
+  ca: string;
+};
+
 export type XStocksDeployment = {
   address: string;
   network: string;

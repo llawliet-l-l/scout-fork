@@ -18,4 +18,4 @@ Use Node 24, then run `corepack enable` and `yarn install`.
 ## Deploys
 
 GitHub Actions runs the Vercel CLI: pull requests get preview deploys and `main` deploys to production.
-It needs the GitHub secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+It needs the GitHub secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `DATABASE_URL`.

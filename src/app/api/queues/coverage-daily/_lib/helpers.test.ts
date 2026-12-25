@@ -2,8 +2,13 @@ import type { PGlite } from '@electric-sql/pglite';
 import type { MessageMetadata } from '@vercel/queue';
 import type { ScheduleQueueMessage } from '@vercel/schedules';
 import type { JsonBodyType } from 'msw';
-import type { CompactToken as RangoCompactToken } from 'rango-sdk';
+import type {
+  BlockchainMeta,
+  CompactToken as RangoCompactToken,
+  TransactionType,
+} from 'rango-sdk';
 import type { recordCoverageRun as RecordCoverageRun } from 'src/app/api/queues/coverage-daily/_lib/helpers';
+import type { XStocksAsset, XStocksDeployment } from 'src/test-utils/mod';
 
 import { http, HttpResponse } from 'msw';
 import {
@@ -19,6 +24,7 @@ import {
 import { HTTP_INTERNAL_SERVER_ERROR } from 'src/constants/mod';
 import {
   server,
+  serveXStocksStockList,
   startTestDatabase,
   TEST_DATABASE_URL,
 } from 'src/test-utils/mod';
@@ -32,9 +38,14 @@ const RANGO_ANSWERED_AT = '2026-11-14T02:03:00.000Z';
 const RANGO_API_KEY = 'test-rango-api-key';
 const RANGO_API_BASE_URL = 'https://rango.test';
 const RANGO_METADATA_URL = `${RANGO_API_BASE_URL}/meta/compact`;
+const XSTOCKS_ASSETS_URL = 'https://api.xstocks.fi/api/v2/public/assets';
 
 type CompactToken = Omit<RangoCompactToken, 'a'> &
   Partial<Pick<RangoCompactToken, 'a'>>;
+
+type MetadataBlockchain = Pick<BlockchainMeta, 'name' | 'enabled'> & {
+  type: `${TransactionType}`;
+};
 
 const ETH_NATIVE_COIN = {
   b: 'ETH',
@@ -101,6 +112,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   pglite = await startTestDatabase();
+  serveXStocksStockList([[]]);
 });
 
 function serveRangoMetadata(metadata: JsonBodyType): URL[] {
@@ -230,6 +242,30 @@ describe('the coverage-daily consumer', () => {
     );
   });
 
+  test("rejects a second coverage Run at the same scheduled time on its kind and scheduled time, leaving the first Run's rows unchanged", async () => {
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+    const rowsAfterFirstRun = (await findEveryRowAsText()).toSorted();
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(SECOND_EXECUTION_ID, SCHEDULED_AT),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toMatchObject({ constraint: 'run_kind_scheduled_at' });
+
+    expect((await findEveryRowAsText()).toSorted()).toEqual(rowsAfterFirstRun);
+  });
+
   test('records a separate run for each execution', async () => {
     await recordCoverageRun(
       buildScheduleMessage(FIRST_EXECUTION_ID),
@@ -277,11 +313,240 @@ describe('the Rango metadata request', () => {
     expect(rowTexts).not.toHaveLength(0);
     expect(rowTexts.filter((text) => text.includes(RANGO_API_KEY))).toEqual([]);
   });
+});
 
-  test('fails the run without recording it when the request is answered with an error', async () => {
+const AAPLX_ID = '9e43a778-fdc8-44f1-87de-f2e7420bb7f7';
+const TSLAX_ID = '1b2c3d4e-0000-4000-8000-00000000tsla';
+const NVDAX_ID = '5f6a7b8c-0000-4000-8000-00000000nvda';
+const AAPLX_EVM_ADDRESS = '0x9d275685dc284c8eb1c79f6aba7a63dc75ec890a';
+const TSLAX_EVM_ADDRESS = '0x8ad3c73f833d3f9a523ab01476625f269aeb7cf0';
+const NVDAX_EVM_ADDRESS = '0xc845b2894dbddd03858fd2d643b4ef725fe0849d';
+const AAPLX_SOLANA_MINT = 'XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp';
+
+function buildXStocksAsset(
+  id: string,
+  symbol: string,
+  deployments: XStocksDeployment[],
+): XStocksAsset {
+  return { id, name: `${symbol} xStock`, symbol, deployments };
+}
+
+function buildEthereumDeployment(address: string): XStocksDeployment {
+  return { address, network: 'Ethereum', chainId: 1 };
+}
+
+async function findStockCoverage(): Promise<Record<string, unknown>[]> {
+  const { rows } = await pglite.query<Record<string, unknown>>(
+    `select coverage_run_id, stock_issuer, asset_id, issuer_symbol,
+       issuer_network, blockchain, address, is_listed, chain_status,
+       rango_price, rango_symbol, rango_decimals, rango_logo, source,
+       fetched_at
+     from stock_coverage order by asset_id, issuer_network, address`,
+  );
+
+  return rows;
+}
+
+const AAPLX_RANGO_PRICE = 229.35;
+const ETH_AAPLX = {
+  b: 'ETH',
+  a: AAPLX_EVM_ADDRESS,
+  s: 'AAPLx',
+  d: 18,
+  i: 'https://rango.test/aaplx.png',
+  p: AAPLX_RANGO_PRICE,
+} satisfies CompactToken;
+const UNPRICED_SOLANA_AAPLX = {
+  b: 'SOLANA',
+  a: AAPLX_SOLANA_MINT,
+  s: 'AAPLx',
+  d: 8,
+  i: 'https://rango.test/aaplx.png',
+} satisfies CompactToken;
+const AAPLX_TON_ADDRESS = 'EQAaplxTonAddress';
+
+const CHAIN_MAP_CASES: ReadonlyArray<[string, string]> = [
+  ['Ethereum', 'ETH'],
+  ['BinanceSmartChain', 'BSC'],
+  ['Optimism', 'OPTIMISM'],
+  ['Arbitrum', 'ARBITRUM'],
+  ['Solana', 'SOLANA'],
+  ['Ton', 'TON'],
+  ['Tron', 'TRON'],
+  ['Monad', 'MONAD'],
+  ['XLayer', 'XLAYER'],
+  ['HyperEVM', 'HYPEREVM'],
+  ['BSC', 'BSC'],
+];
+
+function buildStockMetadata(
+  blockchains: ReadonlyArray<MetadataBlockchain>,
+  tokens: ReadonlyArray<CompactToken>,
+): JsonBodyType {
+  return {
+    ...RANGO_METADATA,
+    blockchains: [...RANGO_METADATA.blockchains, ...blockchains],
+    tokens: [...RANGO_METADATA.tokens, ...tokens],
+  };
+}
+
+describe('xStocks coverage', () => {
+  beforeEach(() => {
+    serveRangoMetadata(RANGO_METADATA);
+  });
+
+  test('pages through the xStocks Stock List from page 0, 100 per page, and covers every Stock Token on every page', async () => {
+    const requests = serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+        ]),
+      ],
+      [
+        buildXStocksAsset(TSLAX_ID, 'TSLAx', [
+          buildEthereumDeployment(TSLAX_EVM_ADDRESS),
+        ]),
+      ],
+      [
+        buildXStocksAsset(NVDAX_ID, 'NVDAx', [
+          buildEthereumDeployment(NVDAX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect(requests).toEqual([
+      { page: '0', pageSize: '100' },
+      { page: '1', pageSize: '100' },
+      { page: '2', pageSize: '100' },
+    ]);
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(({ asset_id, address }) => ({ asset_id, address })),
+    ).toEqual([
+      { asset_id: TSLAX_ID, address: TSLAX_EVM_ADDRESS },
+      { asset_id: NVDAX_ID, address: NVDAX_EVM_ADDRESS },
+      { asset_id: AAPLX_ID, address: AAPLX_EVM_ADDRESS },
+    ]);
+  });
+
+  test('covers an asset repeated across pages once', async () => {
+    const aaplx = buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+      buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+    ]);
+    serveXStocksStockList([[aaplx], [aaplx]]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(coverage.map(({ asset_id }) => asset_id)).toEqual([AAPLX_ID]);
+  });
+
+  test.each(CHAIN_MAP_CASES)(
+    'judges a deployment on %s against the Rango chain %s',
+    async (network, blockchain) => {
+      serveXStocksStockList([
+        [
+          buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+            { address: AAPLX_EVM_ADDRESS, network, chainId: null },
+          ]),
+        ],
+      ]);
+
+      await recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      );
+
+      const coverage = await findStockCoverage();
+      expect(
+        coverage.map((row) => ({
+          issuer_network: row.issuer_network,
+          blockchain: row.blockchain,
+        })),
+      ).toEqual([{ issuer_network: network, blockchain }]);
+    },
+  );
+
+  test('records Mantle and Ink deployments of one address as unsupported, with no Rango chain', async () => {
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          { address: AAPLX_EVM_ADDRESS, network: 'Mantle', chainId: 5000 },
+          { address: AAPLX_EVM_ADDRESS, network: 'Ink', chainId: 57073 },
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(
+        ({ issuer_network, blockchain, is_listed, chain_status }) => ({
+          issuer_network,
+          blockchain,
+          is_listed,
+          chain_status,
+        }),
+      ),
+    ).toEqual([
+      {
+        issuer_network: 'Ink',
+        blockchain: null,
+        is_listed: false,
+        chain_status: 'unsupported',
+      },
+      {
+        issuer_network: 'Mantle',
+        blockchain: null,
+        is_listed: false,
+        chain_status: 'unsupported',
+      },
+    ]);
+  });
+
+  test('fails the run without recording it when a deployment is on an unmapped network', async () => {
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          { address: AAPLX_EVM_ADDRESS, network: 'Polygon', chainId: 137 },
+        ]),
+      ],
+    ]);
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toThrow('Polygon');
+
+    expect(await findAllRuns()).toEqual([]);
+  });
+
+  test('fails the run without recording it when an asset has no symbol', async () => {
+    const { symbol: _symbol, ...assetWithoutSymbol } = buildXStocksAsset(
+      AAPLX_ID,
+      'AAPLx',
+      [buildEthereumDeployment(AAPLX_EVM_ADDRESS)],
+    );
     server.use(
-      http.get(RANGO_METADATA_URL, () =>
-        HttpResponse.json({}, { status: HTTP_INTERNAL_SERVER_ERROR }),
+      http.get(XSTOCKS_ASSETS_URL, () =>
+        HttpResponse.json({
+          nodes: [assetWithoutSymbol],
+          page: { hasNextPage: false },
+        }),
       ),
     );
 
@@ -290,8 +555,247 @@ describe('the Rango metadata request', () => {
         buildScheduleMessage(FIRST_EXECUTION_ID),
         buildMessageMetadata(),
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow('xStocks assets page 0 has an unexpected shape');
 
     expect(await findAllRuns()).toEqual([]);
   });
+
+  test('records a deployment on a chain Rango has but has not enabled as disabled, and on an enabled one as enabled', async () => {
+    serveRangoMetadata(
+      buildStockMetadata([{ name: 'BSC', type: 'EVM', enabled: false }], []),
+    );
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+          {
+            address: AAPLX_EVM_ADDRESS,
+            network: 'BinanceSmartChain',
+            chainId: 56,
+          },
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(({ blockchain, chain_status }) => ({
+        blockchain,
+        chain_status,
+      })),
+    ).toEqual([
+      { blockchain: 'BSC', chain_status: 'disabled' },
+      { blockchain: 'ETH', chain_status: 'enabled' },
+    ]);
+  });
+
+  test("records a deployment on a mapped chain missing from Rango's metadata as disabled", async () => {
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          { address: AAPLX_EVM_ADDRESS, network: 'Arbitrum', chainId: 42161 },
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(({ blockchain, chain_status }) => ({
+        blockchain,
+        chain_status,
+      })),
+    ).toEqual([{ blockchain: 'ARBITRUM', chain_status: 'disabled' }]);
+  });
+
+  test('lists a Stock Token by its chain and address, never by its symbol', async () => {
+    serveRangoMetadata(
+      buildStockMetadata(
+        [],
+        [
+          { ...ETH_AAPLX, s: 'AAPL' },
+          { ...ETH_AAPLX, a: NVDAX_EVM_ADDRESS, s: 'TSLAx' },
+        ],
+      ),
+    );
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+        ]),
+        buildXStocksAsset(TSLAX_ID, 'TSLAx', [
+          buildEthereumDeployment(TSLAX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(({ asset_id, is_listed }) => ({ asset_id, is_listed })),
+    ).toEqual([
+      { asset_id: TSLAX_ID, is_listed: false },
+      { asset_id: AAPLX_ID, is_listed: true },
+    ]);
+  });
+
+  test('lists an EVM Stock Token whose address differs from Rango only in case', async () => {
+    serveRangoMetadata(buildStockMetadata([], [ETH_AAPLX]));
+    const checksumAddress = '0x9D275685DC284C8EB1C79F6ABA7A63DC75EC890A';
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(checksumAddress),
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const coverage = await findStockCoverage();
+    expect(
+      coverage.map(({ address, is_listed }) => ({ address, is_listed })),
+    ).toEqual([{ address: checksumAddress, is_listed: true }]);
+  });
+
+  test('records each chain of a multi-chain asset with its Rango Price, symbol, decimals and logo, at the Stock List fetch', async () => {
+    serveRangoMetadata(
+      buildStockMetadata(
+        [],
+        [
+          ETH_AAPLX,
+          {
+            ...UNPRICED_SOLANA_AAPLX,
+            s: 'AAPLX.SOL',
+            i: 'https://rango.test/aaplx-sol.png',
+          },
+        ],
+      ),
+    );
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+          { address: AAPLX_SOLANA_MINT, network: 'Solana', chainId: null },
+          { address: AAPLX_TON_ADDRESS, network: 'Ton', chainId: null },
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const sharedColumns = {
+      coverage_run_id: FIRST_EXECUTION_ID,
+      stock_issuer: 'xstocks',
+      asset_id: AAPLX_ID,
+      issuer_symbol: 'AAPLx',
+      chain_status: 'enabled',
+      source: 'xstocks',
+      fetched_at: expect.any(Date),
+    };
+    expect(await findStockCoverage()).toEqual([
+      {
+        ...sharedColumns,
+        issuer_network: 'Ethereum',
+        blockchain: 'ETH',
+        address: AAPLX_EVM_ADDRESS,
+        is_listed: true,
+        rango_price: AAPLX_RANGO_PRICE,
+        rango_symbol: 'AAPLx',
+        rango_decimals: 18,
+        rango_logo: 'https://rango.test/aaplx.png',
+      },
+      {
+        ...sharedColumns,
+        issuer_network: 'Solana',
+        blockchain: 'SOLANA',
+        address: AAPLX_SOLANA_MINT,
+        is_listed: true,
+        rango_price: null,
+        rango_symbol: 'AAPLX.SOL',
+        rango_decimals: 8,
+        rango_logo: 'https://rango.test/aaplx-sol.png',
+      },
+      {
+        ...sharedColumns,
+        issuer_network: 'Ton',
+        blockchain: 'TON',
+        address: AAPLX_TON_ADDRESS,
+        is_listed: false,
+        rango_price: null,
+        rango_symbol: null,
+        rango_decimals: null,
+        rango_logo: null,
+      },
+    ]);
+  });
+});
+
+function serveFailingSource(url: string): void {
+  server.use(
+    http.get(
+      url,
+      () => new HttpResponse(null, { status: HTTP_INTERNAL_SERVER_ERROR }),
+    ),
+  );
+}
+
+const REJECTED_SOURCE_CASES: ReadonlyArray<[string, () => void]> = [
+  [
+    'the Rango metadata request fails',
+    () => serveFailingSource(RANGO_METADATA_URL),
+  ],
+  [
+    'the xStocks Stock List request fails',
+    () => serveFailingSource(XSTOCKS_ASSETS_URL),
+  ],
+  [
+    'an xStocks deployment is on an unmapped network',
+    () =>
+      serveXStocksStockList([
+        [
+          buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+            { address: AAPLX_EVM_ADDRESS, network: 'Polygon', chainId: 137 },
+          ]),
+        ],
+      ]),
+  ],
+];
+
+describe('a coverage Run with a rejected source', () => {
+  test.each(REJECTED_SOURCE_CASES)(
+    'stores nothing in Postgres when %s',
+    async (_, serveRejectedSource) => {
+      serveRangoMetadata(RANGO_METADATA);
+      serveRejectedSource();
+
+      await expect(
+        recordCoverageRun(
+          buildScheduleMessage(FIRST_EXECUTION_ID),
+          buildMessageMetadata(),
+        ),
+      ).rejects.toThrow();
+
+      expect(await findEveryRowAsText()).toEqual([]);
+    },
+  );
 });

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "functions": {
+    "src/app/api/queues/coverage-daily/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "coverage-daily",
+          "maxConcurrency": 1,
+          "maxDeliveries": 1
+        }
+      ]
+    }
+  },
+  "schedules": {
+    "coverage-daily": {
+      "schedule": "0 2 * * *",
+      "topic": "coverage-daily"
+    }
+  }
+}

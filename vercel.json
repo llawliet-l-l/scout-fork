@@ -13,6 +13,17 @@
         }
       ]
     },
+    "src/app/api/queues/quotes-daily/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "quotes-daily",
+          "maxConcurrency": 1,
+          "maxDeliveries": 1
+        }
+      ]
+    },
     "src/app/api/queues/quotes-token/route.ts": {
       "maxDuration": 300,
       "experimentalTriggers": [
@@ -29,6 +40,10 @@
     "coverage-daily": {
       "schedule": "0 2 * * *",
       "topic": "coverage-daily"
+    },
+    "quotes-daily": {
+      "schedule": "0 3 * * *",
+      "topic": "quotes-daily"
     }
   }
 }

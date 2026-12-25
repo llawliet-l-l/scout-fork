@@ -1,3 +1,9 @@
+export type ListedStockToken = {
+  blockchain: string;
+  address: string;
+  rangoSymbol: string;
+};
+
 export type TestCaseKey = {
   sourceBlockchain: string;
   sourceAddress: string | null;
@@ -16,4 +22,16 @@ export type QuotesTokenMessage = {
   scheduledAt: string;
   chunkIndex: number;
   testCases: TestCase[];
+};
+
+export type SourceToken = {
+  address: string | null;
+  symbol: string;
+  decimals: number;
+  rangoPrice: number | null;
+};
+
+export type TestCasePlan = {
+  testCases: TestCase[];
+  unpricedNativeCoins: Array<{ blockchain: string; skippedCount: number }>;
 };

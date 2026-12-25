@@ -38,4 +38,8 @@ export {
   SOURCE_TITLE_BY_SOURCE,
   STOCK_ISSUERS,
 } from 'src/constants/sources';
-export { COVERAGE_DAILY_TOPIC, QUOTES_TOKEN_TOPIC } from 'src/constants/topics';
+export {
+  COVERAGE_DAILY_TOPIC,
+  QUOTES_DAILY_TOPIC,
+  QUOTES_TOKEN_TOPIC,
+} from 'src/constants/topics';

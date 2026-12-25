@@ -1,8 +1,64 @@
 import type { SourceType } from 'src/constants/mod';
+import type {
+  ListedStockToken,
+  SourceToken,
+  TestCase,
+} from 'src/services/quotesRuns/types';
 
 const TEST_AMOUNT_USD = 100;
 const TEST_AMOUNT_SIGNIFICANT_DIGITS = 8;
 const STABLECOIN_TEST_AMOUNT = String(TEST_AMOUNT_USD);
+
+export type ListedTokenTestCases = {
+  testCases: TestCase[];
+  skippedCount: number;
+};
+
+export function buildTestCases(
+  listedToken: ListedStockToken,
+  sourceBlockchain: string,
+  sourceTokens: ReadonlyArray<SourceToken>,
+): ListedTokenTestCases {
+  const testCases: TestCase[] = [];
+  let skippedCount = 0;
+  for (const { address, symbol, decimals, rangoPrice } of sourceTokens) {
+    const sourceTokenPrice = getSourceTokenPriceOrNull(
+      address,
+      rangoPrice,
+      decimals,
+    );
+    if (sourceTokenPrice === null) {
+      skippedCount += 1;
+      continue;
+    }
+    testCases.push({
+      sourceBlockchain,
+      sourceAddress: address,
+      sourceSymbol: symbol,
+      destinationBlockchain: listedToken.blockchain,
+      destinationAddress: listedToken.address,
+      destinationSymbol: listedToken.rangoSymbol,
+      amount: getTestAmount(sourceTokenPrice),
+    });
+  }
+
+  return { testCases, skippedCount };
+}
+
+function getSourceTokenPriceOrNull(
+  address: string | null,
+  rangoPrice: number | null,
+  decimals: number,
+): SourceTokenPrice | null {
+  if (address !== null) {
+    return { sourceType: 'stablecoin', rangoPrice, decimals };
+  }
+  if (rangoPrice === null) {
+    return null;
+  }
+
+  return { sourceType: 'native', rangoPrice, decimals };
+}
 
 export type SourceTokenPrice =
   | {

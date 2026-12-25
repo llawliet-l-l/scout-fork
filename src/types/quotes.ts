@@ -1,8 +1,10 @@
 export type SourceType = 'native' | 'stablecoin';
 
 export type QuoteConfig = {
+  testCasesPerMessage: number;
   queueMaxConcurrency: number;
   quoteCallsPerSecondPerMessage: number;
+  topBlockchains: ReadonlyArray<string>;
 };
 
 export type Stablecoin = 'USDC' | 'USDT' | 'USDT0';

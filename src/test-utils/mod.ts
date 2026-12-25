@@ -8,6 +8,7 @@ export type {
   BStocksAsset,
   BestRoutesRequest,
   BestRoutesResolver,
+  QueueMessage,
   StoredRun,
   XStocksAsset,
   XStocksDeployment,
@@ -23,7 +24,11 @@ export {
 } from 'src/test-utils/bstocks';
 export { runOnFakeClock } from 'src/test-utils/clock';
 export { startTestDatabase } from 'src/test-utils/database';
-export { buildDeliveryRequest } from 'src/test-utils/queue';
+export {
+  buildDeliveryRequest,
+  serveFailingQueueBatchSends,
+  serveQueueBatchSends,
+} from 'src/test-utils/queue';
 export {
   buildBestRoutesBody,
   serveBestRoutes,

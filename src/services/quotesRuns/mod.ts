@@ -1,6 +1,12 @@
 export type {
+  ListedStockToken,
   QuotesTokenMessage,
+  SourceToken,
   TestCase,
   TestCaseKey,
+  TestCasePlan,
 } from 'src/services/quotesRuns/types';
-export { getTestAmount } from 'src/services/quotesRuns/quotePlanning';
+export {
+  buildTestCases,
+  getTestAmount,
+} from 'src/services/quotesRuns/quotePlanning';

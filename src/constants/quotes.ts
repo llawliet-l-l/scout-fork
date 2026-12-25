@@ -1,8 +1,18 @@
 import type { QuoteConfig, Stablecoin, StablecoinChain } from 'src/types/mod';
 
+const TOP_BLOCKCHAINS: ReadonlyArray<string> = [
+  'ETH',
+  'TRON',
+  'BTC',
+  'SOLANA',
+  'BSC',
+];
+
 export const QUOTE_CONFIG: Readonly<QuoteConfig> = {
+  testCasesPerMessage: 60,
   queueMaxConcurrency: 2,
   quoteCallsPerSecondPerMessage: 1,
+  topBlockchains: TOP_BLOCKCHAINS,
 };
 
 export const STABLECOIN_ADDRESS_BY_CHAIN: Readonly<

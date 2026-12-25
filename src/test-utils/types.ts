@@ -21,6 +21,10 @@ type BStocksDeployment = {
   ca: string;
 };
 
+export type QueueMessage = {
+  payload: unknown;
+};
+
 export type BestRoutesAsset = {
   blockchain: string;
   symbol: string;

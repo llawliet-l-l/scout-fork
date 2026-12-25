@@ -14,3 +14,4 @@ export {
   RANGO_SOURCE,
   STOCK_ISSUERS,
 } from 'src/constants/sources';
+export { COVERAGE_DAILY_TOPIC } from 'src/constants/topics';

@@ -15,16 +15,26 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "commitlint": "commitlint --edit",
-    "postinstall": "husky"
+    "postinstall": "husky",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.1",
+    "@vercel/queue": "0.11.0",
+    "@vercel/schedules": "0.0.3",
+    "axios": "1.21.1",
+    "drizzle-orm": "0.45.4",
     "next": "^16.4.5",
+    "rango-sdk": "0.7.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
+    "@electric-sql/pglite": "0.5.16",
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.5",
@@ -34,6 +44,7 @@
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.72.1",
     "@typescript-eslint/parser": "^8.72.1",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-config-rango": "^0.1.0",
@@ -47,9 +58,11 @@
     "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
+    "msw": "3.0.5",
     "prettier": "^3.9.10",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
+    "undici": "6.29.1",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
   }

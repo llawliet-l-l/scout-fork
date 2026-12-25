@@ -40,6 +40,13 @@ jobs:
       - name: Prepare
         uses: ./.github/actions/prepare
 
+      # Only production migrates: previews deploy on every PR and must never
+      # touch the production database.
+      - name: Migrate database
+        run: yarn db:migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
       - name: Deploy
         id: deploy
         uses: ./.github/actions/deploy

@@ -1,2 +1,8 @@
+export type { IssuerStockToken, StockTokenCoverage } from 'src/types/mod';
+export { getChainAddressKey, getEvmChains } from 'src/helpers/chainAddresses';
 export { getRunDate } from 'src/helpers/dates';
-export { isRecord } from 'src/helpers/utils';
+export {
+  getStockTokenCoverage,
+  tryGetRangoChain,
+} from 'src/helpers/stockCoverage';
+export { isRecord, splitIntoChunks } from 'src/helpers/utils';

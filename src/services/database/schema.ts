@@ -48,6 +48,24 @@ export const quotesRun = pgTable('quotes_run', {
   testCaseCount: integer('test_case_count').notNull(),
 });
 
+export const sourceToken = pgTable(
+  'source_token',
+  {
+    blockchain: text('blockchain').notNull(),
+    address: text('address'),
+    symbol: text('symbol').notNull(),
+    decimals: integer('decimals').notNull(),
+    rangoPrice: doublePrecision('rango_price'),
+    source: dataSource('source').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('source_token_blockchain_address')
+      .on(table.blockchain, table.address)
+      .nullsNotDistinct(),
+  ],
+);
+
 export const stockCoverage = pgTable(
   'stock_coverage',
   {
@@ -63,6 +81,7 @@ export const stockCoverage = pgTable(
     isListed: boolean('is_listed').notNull(),
     chainStatus: chainStatus('chain_status').notNull(),
     rangoPrice: doublePrecision('rango_price'),
+    listedTokenAddress: text('listed_token_address'),
     rangoSymbol: text('rango_symbol'),
     rangoDecimals: integer('rango_decimals'),
     rangoLogo: text('rango_logo'),

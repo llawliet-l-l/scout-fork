@@ -31,6 +31,10 @@ export {
   serveRateLimited,
   serveRoute,
 } from 'src/test-utils/rango';
-export { storeCoverageRun, storeStockTokens } from 'src/test-utils/seeder';
+export {
+  storeCoverageRun,
+  storeNativeCoins,
+  storeStockTokens,
+} from 'src/test-utils/seeder';
 export { server } from 'src/test-utils/server';
 export { serveXStocksStockList } from 'src/test-utils/xstocks';

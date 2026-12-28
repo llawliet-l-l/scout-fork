@@ -3,6 +3,7 @@ export type {
   BenchmarkCategoryId,
 } from 'src/types/benchmark';
 export type { ChainStatus, IssuerNetwork } from 'src/types/blockchains';
+export type { SourceType } from 'src/types/quotes';
 export type { RunDashboardParams } from 'src/types/runDashboard';
 export type {
   CoverageRun,

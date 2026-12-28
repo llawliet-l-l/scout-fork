@@ -4,4 +4,4 @@ export const PAGE_NUMBER_PATTERN = /^[1-9]\d*$/;
 
 export const FIRST_PAGE = 1;
 
-export const RUN_KINDS = ['coverage'] as const;
+export const RUN_KINDS = ['coverage', 'quotes'] as const;

@@ -2,6 +2,7 @@ export type {
   BenchmarkCategory,
   BenchmarkCategoryId,
   ChainStatus,
+  SourceType,
   StockIssuer,
 } from 'src/types/mod';
 export { BENCHMARK_CATEGORIES } from 'src/constants/benchmark';

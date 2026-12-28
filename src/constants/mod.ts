@@ -17,6 +17,7 @@ export {
   HTTP_OK,
   HTTP_TOO_MANY_REQUESTS,
 } from 'src/constants/http';
+export { QUOTE_CONFIG } from 'src/constants/quotes';
 export {
   CATEGORY_PARAM,
   PAGE_PARAM,
@@ -34,4 +35,4 @@ export {
   SOURCE_TITLE_BY_SOURCE,
   STOCK_ISSUERS,
 } from 'src/constants/sources';
-export { COVERAGE_DAILY_TOPIC } from 'src/constants/topics';
+export { COVERAGE_DAILY_TOPIC, QUOTES_TOKEN_TOPIC } from 'src/constants/topics';

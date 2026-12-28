@@ -12,6 +12,17 @@
           "maxDeliveries": 1
         }
       ]
+    },
+    "src/app/api/queues/quotes-token/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "quotes-token",
+          "maxConcurrency": 2,
+          "maxDeliveries": 1
+        }
+      ]
     }
   },
   "schedules": {

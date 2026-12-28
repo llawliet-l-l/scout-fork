@@ -23,9 +23,8 @@ export function buildErrorLoggedHandler<
       await handler(message, metadata);
     } catch (error) {
       const { topic, getLogName } = options;
-      const runDate = getRunDate(message.scheduledAt);
       await storeErrorLogs(
-        `errors/${topic}/${runDate}/${getLogName(message)}.json.gz`,
+        buildErrorLogPathname(topic, message.scheduledAt, getLogName(message)),
         [
           buildErrorLogEntry(error, {
             endpoint: `/api/queues/${topic}`,
@@ -36,6 +35,14 @@ export function buildErrorLoggedHandler<
       throw error;
     }
   };
+}
+
+export function buildErrorLogPathname(
+  topic: string,
+  scheduledAt: string,
+  logName: string,
+): string {
+  return `errors/${topic}/${getRunDate(scheduledAt)}/${logName}.json.gz`;
 }
 
 export async function storeErrorLogs(
@@ -52,13 +59,14 @@ export async function storeErrorLogs(
 export function buildErrorLogEntry(
   error: unknown,
   fallback: ErrorLogRequest,
+  failedAt = new Date(),
 ): ErrorLogEntry {
   const { endpoint, requestPayload } = getAxiosRequest(error) ?? fallback;
 
   return {
     endpoint,
     request_payload: requestPayload,
-    failed_at: new Date().toISOString(),
+    failed_at: failedAt.toISOString(),
     error: buildSerializedError(error),
   };
 }

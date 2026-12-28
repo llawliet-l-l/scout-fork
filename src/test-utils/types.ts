@@ -1,3 +1,4 @@
+import type { HttpResponseResolver } from 'msw';
 import type { run } from 'src/services/database/mod';
 
 export type BlobPut = {
@@ -19,6 +20,24 @@ type BStocksDeployment = {
   network: string;
   ca: string;
 };
+
+export type BestRoutesAsset = {
+  blockchain: string;
+  symbol: string;
+  address: string | null;
+};
+
+export type BestRoutesRequest = {
+  apiKey: string | null;
+  body: unknown;
+  from: BestRoutesAsset;
+  to: BestRoutesAsset;
+  amount: string;
+};
+
+export type BestRoutesResolver = (
+  request: BestRoutesRequest,
+) => ReturnType<HttpResponseResolver> | Promise<Response>;
 
 export type StoredRun = typeof run.$inferSelect;
 

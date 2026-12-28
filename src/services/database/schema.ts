@@ -19,6 +19,12 @@ export const stockIssuer = pgEnum('stock_issuer', ['xstocks', 'bstocks']);
 
 export const chainStatus = pgEnum('chain_status', CHAIN_STATUSES);
 
+export const quoteOutcome = pgEnum('quote_outcome', [
+  'route',
+  'no_route',
+  'quote_error',
+]);
+
 export const run = pgTable(
   'run',
   {
@@ -31,6 +37,16 @@ export const run = pgTable(
     unique('run_kind_scheduled_at').on(table.kind, table.scheduledAt),
   ],
 );
+
+export const quotesRun = pgTable('quotes_run', {
+  id: text('id')
+    .primaryKey()
+    .references(() => run.id),
+  coverageRunId: text('coverage_run_id')
+    .notNull()
+    .references(() => run.id),
+  testCaseCount: integer('test_case_count').notNull(),
+});
 
 export const stockCoverage = pgTable(
   'stock_coverage',
@@ -62,6 +78,36 @@ export const stockCoverage = pgTable(
         table.blockchain,
         table.issuerNetwork,
         table.address,
+      )
+      .nullsNotDistinct(),
+  ],
+);
+
+export const quoteResult = pgTable(
+  'quote_result',
+  {
+    quotesRunId: text('quotes_run_id')
+      .notNull()
+      .references(() => quotesRun.id),
+    sourceBlockchain: text('source_blockchain').notNull(),
+    sourceAddress: text('source_address'),
+    destinationBlockchain: text('destination_blockchain').notNull(),
+    destinationAddress: text('destination_address').notNull(),
+    outcome: quoteOutcome('outcome').notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull(),
+    latencyMs: integer('latency_ms').notNull(),
+    stepCount: integer('step_count'),
+    protocolFeeUsd: doublePrecision('protocol_fee_usd'),
+    rangoFeeUsd: doublePrecision('rango_fee_usd'),
+  },
+  (table) => [
+    unique('quote_result_run_test_case')
+      .on(
+        table.quotesRunId,
+        table.sourceBlockchain,
+        table.sourceAddress,
+        table.destinationBlockchain,
+        table.destinationAddress,
       )
       .nullsNotDistinct(),
   ],

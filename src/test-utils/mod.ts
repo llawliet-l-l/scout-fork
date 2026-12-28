@@ -6,6 +6,7 @@ export {
 } from 'src/test-utils/constants';
 export type {
   BStocksAsset,
+  BestRoutesRequest,
   BestRoutesResolver,
   StoredRun,
   XStocksAsset,
@@ -20,6 +21,7 @@ export {
   buildBStocksStockList,
   serveBStocksStockList,
 } from 'src/test-utils/bstocks';
+export { runOnFakeClock } from 'src/test-utils/clock';
 export { startTestDatabase } from 'src/test-utils/database';
 export { buildDeliveryRequest } from 'src/test-utils/queue';
 export {

@@ -1,1 +1,2 @@
 export const COVERAGE_DAILY_TOPIC = 'coverage-daily';
+export const QUOTES_TOKEN_TOPIC = 'quotes-token';

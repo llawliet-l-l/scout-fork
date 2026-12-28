@@ -1621,6 +1621,35 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@rango-dev/queue-manager-core@npm:0.0.0-experimental-e3ea8bc1-20261207":
+  version: 0.0.0-experimental-e3ea8bc1-20261207
+  resolution: "@rango-dev/queue-manager-core@npm:0.0.0-experimental-e3ea8bc1-20261207"
+  dependencies:
+    uuid: "npm:^9.0.0"
+  checksum: 10c0/9b3832a76ad37a5f309a0066a47ebded72a0cf905acac72f5ac6f59a18de70fa1f7b9f0c07a8e07cb653c62aa0f5bf3791328229512d66dd1a4eedc690f74af7
+  languageName: node
+  linkType: hard
+
+"@rango-dev/sdk-wallet-port-error@npm:^0.1.0":
+  version: 0.1.0
+  resolution: "@rango-dev/sdk-wallet-port-error@npm:0.1.0"
+  checksum: 10c0/f8049970704e4cd67af69c304f70c9d3f4c2eeaa59ef8afc845540a6305a455d9e93dc771773f9cc7eb80ae056d70854b8a2f0dfdc781780ab862ad086830103
+  languageName: node
+  linkType: hard
+
+"@rango-dev/sdk@npm:0.0.0-experimental-b724aacb-20261226":
+  version: 0.0.0-experimental-b724aacb-20261226
+  resolution: "@rango-dev/sdk@npm:0.0.0-experimental-b724aacb-20261226"
+  dependencies:
+    "@rango-dev/queue-manager-core": "npm:0.0.0-experimental-e3ea8bc1-20261207"
+    "@rango-dev/sdk-wallet-port-error": "npm:^0.1.0"
+    bignumber.js: "npm:^9.3.1"
+    rango-sdk: "npm:^0.7.0"
+    rango-types: "npm:^0.7.0"
+  checksum: 10c0/f32c4e1fd4ee953702cc7f4f0ae682580688f7f38c7279bb25b9f8599514e5a2ccab1efe14e9ca710309d6939272017d7a23d7096c24d9b47466b07d101c5f6b
+  languageName: node
+  linkType: hard
+
 "@rolldown/binding-android-arm-eabi@npm:1.2.16":
   version: 1.2.16
   resolution: "@rolldown/binding-android-arm-eabi@npm:1.2.16"
@@ -2319,6 +2348,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@vercel/blob@npm:2.9.0":
+  version: 2.9.0
+  resolution: "@vercel/blob@npm:2.9.0"
+  dependencies:
+    "@vercel/oidc": "npm:^3.6.1"
+    async-retry: "npm:^1.3.3"
+    is-buffer: "npm:^2.0.5"
+    is-node-process: "npm:^1.2.0"
+    throttleit: "npm:^2.1.0"
+    undici: "npm:^6.23.0"
+  checksum: 10c0/2b87a03e7761cea60e50af39c02de8c63dc262cf2b63689b73b4f7543f92ed85bd179de03af9016b08b2fcb0e2c6d3ec5fb21bcb567e0c86945f2541b7b64fdb
+  languageName: node
+  linkType: hard
+
 "@vercel/cli-config@npm:0.3.1":
   version: 0.3.1
   resolution: "@vercel/cli-config@npm:0.3.1"
@@ -2338,7 +2381,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vercel/oidc@npm:^3.0.5":
+"@vercel/oidc@npm:^3.0.5, @vercel/oidc@npm:^3.6.1":
   version: 3.8.10
   resolution: "@vercel/oidc@npm:3.8.10"
   dependencies:
@@ -2625,6 +2668,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"async-retry@npm:^1.3.3":
+  version: 1.3.3
+  resolution: "async-retry@npm:1.3.3"
+  dependencies:
+    retry: "npm:0.13.1"
+  checksum: 10c0/cabced4fb46f8737b95cc88dc9c0ff42656c62dc83ce0650864e891b6c155a063af08d62c446269b51256f6fbcb69a6563b80e76d0ea4a5117b0c0377b6b19d8
+  languageName: node
+  linkType: hard
+
 "asynckit@npm:^0.4.0":
   version: 0.4.0
   resolution: "asynckit@npm:0.4.0"
@@ -2684,6 +2736,13 @@ __metadata:
   bin:
     baseline-browser-mapping: dist/cli.cjs
   checksum: 10c0/2f34ab2ed285a03860bc633cbf9cfea8974c37bb366d04e1adfa07a95ebec77a24d3daa2800d2d685b499aa9514700229b2cc7c6d49c0f5a363297e3382f7322
+  languageName: node
+  linkType: hard
+
+"bignumber.js@npm:^9.3.1":
+  version: 9.3.1
+  resolution: "bignumber.js@npm:9.3.1"
+  checksum: 10c0/61342ba5fe1c10887f0ecf5be02ff6709271481aff48631f86b4d37d55a99b87ce441cfd54df3d16d10ee07ceab7e272fc0be430c657ffafbbbf7b7d631efb75
   languageName: node
   linkType: hard
 
@@ -4576,6 +4635,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"is-buffer@npm:^2.0.5":
+  version: 2.0.5
+  resolution: "is-buffer@npm:2.0.5"
+  checksum: 10c0/e603f6fced83cf94c53399cff3bda1a9f08e391b872b64a73793b0928be3e5f047f2bcece230edb7632eaea2acdbfcb56c23b33d8a20c820023b230f1485679a
+  languageName: node
+  linkType: hard
+
 "is-bun-module@npm:^2.0.0":
   version: 2.0.0
   resolution: "is-bun-module@npm:2.0.0"
@@ -5733,7 +5799,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rango-sdk@npm:0.7.0":
+"rango-sdk@npm:0.7.0, rango-sdk@npm:^0.7.0":
   version: 0.7.0
   resolution: "rango-sdk@npm:0.7.0"
   dependencies:
@@ -5873,6 +5939,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"retry@npm:0.13.1":
+  version: 0.13.1
+  resolution: "retry@npm:0.13.1"
+  checksum: 10c0/9ae822ee19db2163497e074ea919780b1efa00431d197c7afdb950e42bf109196774b92a49fc9821f0b8b328a98eea6017410bfc5e8a0fc19c85c6d11adb3772
+  languageName: node
+  linkType: hard
+
 "rettime@npm:^0.11.12":
   version: 0.11.13
   resolution: "rettime@npm:0.11.13"
@@ -5990,12 +6063,14 @@ __metadata:
     "@eslint/eslintrc": "npm:^3.3.7"
     "@eslint/js": "npm:^9.39.5"
     "@neondatabase/serverless": "npm:^1.2.1"
+    "@rango-dev/sdk": "npm:0.0.0-experimental-b724aacb-20261226"
     "@tailwindcss/postcss": "npm:^4.3.5"
     "@types/node": "npm:^24"
     "@types/react": "npm:^19.3.0"
     "@types/react-dom": "npm:^19.3.0"
     "@typescript-eslint/eslint-plugin": "npm:^8.72.1"
     "@typescript-eslint/parser": "npm:^8.72.1"
+    "@vercel/blob": "npm:2.9.0"
     "@vercel/queue": "npm:0.11.0"
     "@vercel/schedules": "npm:0.0.3"
     axios: "npm:1.21.1"
@@ -6518,6 +6593,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"throttleit@npm:^2.1.0":
+  version: 2.1.0
+  resolution: "throttleit@npm:2.1.0"
+  checksum: 10c0/1696ae849522cea6ba4f4f3beac1f6655d335e51b42d99215e196a718adced0069e48deaaf77f7e89f526ab31de5b5c91016027da182438e6f9280be2f3d5265
+  languageName: node
+  linkType: hard
+
 "tinybench@npm:^6.2.2":
   version: 6.2.3
   resolution: "tinybench@npm:6.2.3"
@@ -6735,6 +6817,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"undici@npm:^6.23.0":
+  version: 6.29.2
+  resolution: "undici@npm:6.29.2"
+  checksum: 10c0/40b4a86b81214203447e51cba89a6185ff2fb9fe5b75cf0b00b2a4121e9016f90497e432508d63dd0aa1bf3d703572c5939a212bb27b06dbae6c8cd46094bc13
+  languageName: node
+  linkType: hard
+
 "undici@npm:^8.4.1":
   version: 8.12.4
   resolution: "undici@npm:8.12.4"
@@ -6849,6 +6938,15 @@ __metadata:
   version: 1.3.2
   resolution: "uuid-random@npm:1.3.2"
   checksum: 10c0/14cb0fc8d52738b9f3b856df39e82f50650dad3dca254d3e62742148ba57292697c53d7bb171b84ad9d0f9d9231fd0f13d13eb65cb67b7d6c994f78d40e5e363
+  languageName: node
+  linkType: hard
+
+"uuid@npm:^9.0.0":
+  version: 9.0.1
+  resolution: "uuid@npm:9.0.1"
+  bin:
+    uuid: dist/bin/uuid
+  checksum: 10c0/1607dd32ac7fc22f2d8f77051e6a64845c9bce5cd3dd8aa0070c074ec73e666a1f63c7b4e0f4bf2bc8b9d59dc85a15e17807446d9d2b17c8485fbc2147b27f9b
   languageName: node
   linkType: hard
 

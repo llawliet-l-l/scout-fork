@@ -6,6 +6,7 @@ export {
 export {
   HTTP_BAD_REQUEST,
   HTTP_INTERNAL_SERVER_ERROR,
+  HTTP_TOO_MANY_REQUESTS,
 } from 'src/constants/http';
 export { RUN_KINDS } from 'src/constants/runs';
 export {

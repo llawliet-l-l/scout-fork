@@ -3,5 +3,6 @@ export {
   quoteOutcome,
   quoteResult,
   run,
+  sourceToken,
   stockCoverage,
 } from 'src/services/database/schema';

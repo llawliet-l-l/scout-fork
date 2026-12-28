@@ -2,12 +2,27 @@ import 'server-only';
 
 import type { MessageMetadata } from '@vercel/queue';
 import type { ScheduleQueueMessage } from '@vercel/schedules';
+import type { Token } from 'rango-sdk';
 import type { StockListColumns } from 'src/app/api/queues/coverage-daily/_lib/types';
 import type { StockTokenCoverage } from 'src/helpers/mod';
 
+import { lt, sql } from 'drizzle-orm';
+
 import { ROWS_PER_INSERT } from 'src/app/api/queues/coverage-daily/_lib/constants';
-import { getStockTokenCoverage, splitIntoChunks } from 'src/helpers/mod';
-import { getDatabase, run, stockCoverage } from 'src/services/database/mod';
+import { RANGO_SOURCE } from 'src/constants/mod';
+import {
+  getChainAddressKey,
+  getEvmChains,
+  getStockTokenCoverage,
+  getUsdcAndUsdtTokens,
+  splitIntoChunks,
+} from 'src/helpers/mod';
+import {
+  getDatabase,
+  run,
+  sourceToken,
+  stockCoverage,
+} from 'src/services/database/mod';
 import { getLegacyRangoClient } from 'src/services/rango/mod';
 import {
   convertBStocksStockListToStockTokens,
@@ -23,11 +38,13 @@ export async function recordCoverageRun(
   const executedAt = new Date();
   const database = getDatabase();
   const [
-    rangoMetadata,
+    { fetched: rangoMetadata, fetchedAt: metadataFetchedAt },
     { fetched: xStocksPages, fetchedAt: xStocksFetchedAt },
     { fetched: bStocksStockList, fetchedAt: bStocksFetchedAt },
   ] = await Promise.all([
-    getLegacyRangoClient().getAllMetadata(),
+    runFetchAndGetFetchedAt(
+      getLegacyRangoClient().getAllMetadata.bind(getLegacyRangoClient()),
+    ),
     runFetchAndGetFetchedAt(fetchXStocksStockList),
     runFetchAndGetFetchedAt(fetchBStocksStockList),
   ]);
@@ -50,6 +67,21 @@ export async function recordCoverageRun(
       fetchedAt: bStocksFetchedAt,
     }),
   ];
+  const sourceTokenRows = getFirstTokenPerChainAndAddress(
+    [
+      ...rangoMetadata.tokens.filter(isNativeCoin),
+      ...getUsdcAndUsdtTokens(rangoMetadata),
+    ],
+    getEvmChains(rangoMetadata.blockchains),
+  ).map((token) => ({
+    blockchain: token.blockchain,
+    address: token.address,
+    symbol: token.symbol,
+    decimals: token.decimals,
+    rangoPrice: token.usdPrice,
+    source: RANGO_SOURCE,
+    fetchedAt: metadataFetchedAt,
+  }));
 
   await database.batch([
     database.insert(run).values({
@@ -58,6 +90,24 @@ export async function recordCoverageRun(
       scheduledAt: new Date(message.scheduledAt),
       executedAt,
     }),
+    ...splitIntoChunks(sourceTokenRows, ROWS_PER_INSERT).map((rows) =>
+      database
+        .insert(sourceToken)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: [sourceToken.blockchain, sourceToken.address],
+          set: {
+            symbol: sql`excluded.symbol`,
+            decimals: sql`excluded.decimals`,
+            rangoPrice: sql`excluded.rango_price`,
+            source: sql`excluded.source`,
+            fetchedAt: sql`excluded.fetched_at`,
+          },
+        }),
+    ),
+    database
+      .delete(sourceToken)
+      .where(lt(sourceToken.fetchedAt, metadataFetchedAt)),
     ...splitIntoChunks(stockCoverageRows, ROWS_PER_INSERT).map((rows) =>
       database.insert(stockCoverage).values(rows).onConflictDoNothing(),
     ),
@@ -70,6 +120,29 @@ async function runFetchAndGetFetchedAt<Fetched>(
   const fetched = await fetchSource();
 
   return { fetched, fetchedAt: new Date() };
+}
+
+function isNativeCoin(token: Token): boolean {
+  return token.address === null;
+}
+
+// Rango can repeat a listing, and an upsert cannot touch one row twice.
+function getFirstTokenPerChainAndAddress(
+  tokens: ReadonlyArray<Token>,
+  evmChains: ReadonlySet<string>,
+): Token[] {
+  const tokenByChainAddressKey = new Map<string, Token>();
+  for (const token of tokens) {
+    const chainAddressKey =
+      token.address === null
+        ? token.blockchain
+        : getChainAddressKey(token.blockchain, token.address, evmChains);
+    if (!tokenByChainAddressKey.has(chainAddressKey)) {
+      tokenByChainAddressKey.set(chainAddressKey, token);
+    }
+  }
+
+  return [...tokenByChainAddressKey.values()];
 }
 
 function buildStockCoverageRows(
@@ -87,6 +160,10 @@ function buildStockCoverageRows(
     isListed: stockTokenCoverage.listedToken !== null,
     chainStatus: stockTokenCoverage.chainStatus,
     rangoPrice: stockTokenCoverage.listedToken?.usdPrice ?? null,
+    listedTokenAddress:
+      stockTokenCoverage.listedToken === null
+        ? null
+        : stockTokenCoverage.listedToken.address,
     rangoSymbol: stockTokenCoverage.listedToken?.symbol ?? null,
     rangoDecimals: stockTokenCoverage.listedToken?.decimals ?? null,
     rangoLogo: stockTokenCoverage.listedToken?.image ?? null,

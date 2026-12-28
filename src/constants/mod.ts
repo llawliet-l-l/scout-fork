@@ -17,7 +17,10 @@ export {
   HTTP_OK,
   HTTP_TOO_MANY_REQUESTS,
 } from 'src/constants/http';
-export { QUOTE_CONFIG } from 'src/constants/quotes';
+export {
+  QUOTE_CONFIG,
+  STABLECOIN_ADDRESS_BY_CHAIN,
+} from 'src/constants/quotes';
 export {
   CATEGORY_PARAM,
   PAGE_PARAM,

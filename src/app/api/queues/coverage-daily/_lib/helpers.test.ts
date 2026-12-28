@@ -17,6 +17,7 @@ import type {
 import { delay, http, HttpResponse } from 'msw';
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -47,6 +48,8 @@ const RANGO_METADATA_URL = `${RANGO_API_BASE_URL}/meta/compact`;
 const XSTOCKS_ASSETS_URL = 'https://api.xstocks.fi/api/v2/public/assets';
 const BSTOCKS_TOKENISED_ASSETS_URL =
   'https://www.binance.com/bapi/asset/v2/public/asset/asset/get-tokenised-asset';
+
+const NON_NATIVE_TOKEN_COUNT = 5_000;
 
 type CompactToken = Omit<RangoCompactToken, 'a'> &
   Partial<Pick<RangoCompactToken, 'a'>>;
@@ -87,6 +90,15 @@ const ETH_USDC = {
   b: 'ETH',
   a: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
   s: 'USDC',
+  d: 6,
+  i: 'https://rango.test/usdc.png',
+  p: 1,
+} satisfies CompactToken;
+const TRON_USDC = {
+  b: 'TRON',
+  a: 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8',
+  s: 'USDC',
+  n: 'USD Coin',
   d: 6,
   i: 'https://rango.test/usdc.png',
   p: 1,
@@ -170,6 +182,25 @@ async function findAllRuns(): Promise<Record<string, unknown>[]> {
   );
 
   return rows;
+}
+
+async function findSourceTokens(): Promise<Record<string, unknown>[]> {
+  const { rows } = await pglite.query<Record<string, unknown>>(
+    `select blockchain, address, symbol, decimals, rango_price, source,
+       fetched_at
+     from source_token order by blockchain, address`,
+  );
+
+  return rows;
+}
+
+async function insertListedTokenSourceToken(fetchedAt: Date): Promise<void> {
+  await pglite.query(
+    `insert into source_token
+       (blockchain, address, symbol, decimals, rango_price, source, fetched_at)
+     values ('ETH', $1, 'AAPLx', 18, 230.1, 'rango', $2)`,
+    [AAPLX_EVM_ADDRESS, fetchedAt],
+  );
 }
 
 async function findEveryRowAsText(): Promise<string[]> {
@@ -275,6 +306,19 @@ describe('the coverage-daily consumer', () => {
     expect((await findEveryRowAsText()).toSorted()).toEqual(rowsAfterFirstRun);
   });
 
+  test('fails the run without recording it when the Postgres write fails', async () => {
+    await pglite.exec('drop table source_token');
+
+    await expect(
+      recordCoverageRun(
+        buildScheduleMessage(FIRST_EXECUTION_ID),
+        buildMessageMetadata(),
+      ),
+    ).rejects.toThrow();
+
+    expect(await findAllRuns()).toEqual([]);
+  });
+
   test('records a separate run for each execution', async () => {
     await recordCoverageRun(
       buildScheduleMessage(FIRST_EXECUTION_ID),
@@ -307,6 +351,157 @@ describe('the Rango metadata request', () => {
     expect(requestUrls[0]?.origin).toBe(RANGO_API_BASE_URL);
     expect([...(requestUrls[0]?.searchParams ?? [])]).toEqual([
       ['apiKey', RANGO_API_KEY],
+    ]);
+  });
+
+  test('stores a source_token row for a Native Coin sent with a null address', async () => {
+    serveRangoMetadata({
+      ...RANGO_METADATA,
+      tokens: [{ ...SOLANA_NATIVE_COIN, a: null }],
+    });
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const { rows } = await pglite.query(
+      'select blockchain, address, rango_price from source_token',
+    );
+    expect(rows).toEqual([
+      { blockchain: 'SOLANA', address: null, rango_price: 151.07 },
+    ]);
+  });
+
+  test('stores one source_token row, under the first listing, for a Stablecoin Rango lists twice at one address', async () => {
+    serveRangoMetadata({
+      ...RANGO_METADATA,
+      blockchains: [
+        ...RANGO_METADATA.blockchains,
+        { name: 'TRON', type: 'TRON', chainId: '0x2b6653dc', enabled: true },
+      ],
+      tokens: [TRON_USDC, { ...TRON_USDC, s: 'USDCOLD', n: 'USD Coin Old' }],
+    });
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const { rows } = await pglite.query(
+      `select blockchain, address, symbol from source_token
+       where blockchain = 'TRON'`,
+    );
+    expect(rows).toEqual([
+      { blockchain: 'TRON', address: TRON_USDC.a, symbol: 'USDC' },
+    ]);
+  });
+
+  test('stores one source_token row, under the first listing, for a Native Coin Rango lists twice on one chain', async () => {
+    serveRangoMetadata({
+      ...RANGO_METADATA,
+      tokens: [SOLANA_NATIVE_COIN, { ...SOLANA_NATIVE_COIN, s: 'WSOL', p: 1 }],
+    });
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const { rows } = await pglite.query(
+      'select blockchain, address, symbol, rango_price from source_token',
+    );
+    expect(rows).toEqual([
+      {
+        blockchain: 'SOLANA',
+        address: null,
+        symbol: 'SOL',
+        rango_price: 151.07,
+      },
+    ]);
+  });
+
+  test('stores one source_token row per Native Coin and Stablecoin with its Rango Price, fetch time and source', async () => {
+    serveRangoMetadata(RANGO_METADATA);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect(await findSourceTokens()).toEqual([
+      {
+        blockchain: 'ETH',
+        address: ETH_USDC.a,
+        symbol: 'USDC',
+        decimals: 6,
+        rango_price: 1,
+        source: 'rango',
+        fetched_at: expect.any(Date),
+      },
+      {
+        blockchain: 'ETH',
+        address: null,
+        symbol: 'ETH',
+        decimals: 18,
+        rango_price: 3105.42,
+        source: 'rango',
+        fetched_at: expect.any(Date),
+      },
+      {
+        blockchain: 'SOLANA',
+        address: null,
+        symbol: 'SOL',
+        decimals: 9,
+        rango_price: 151.07,
+        source: 'rango',
+        fetched_at: expect.any(Date),
+      },
+      {
+        blockchain: 'TON',
+        address: null,
+        symbol: 'TON',
+        decimals: 9,
+        rango_price: null,
+        source: 'rango',
+        fetched_at: expect.any(Date),
+      },
+    ]);
+  });
+
+  test('stores source_token rows for the Native Coins and Stablecoins only among many more tokens', async () => {
+    const manyTokens = Array.from(
+      { length: NON_NATIVE_TOKEN_COUNT },
+      (_, index): CompactToken => ({
+        b: index % 2 === 0 ? 'ETH' : 'SOLANA',
+        a: `token-address-${index}`,
+        s: `TOKEN${index}`,
+        d: 18,
+        i: `https://rango.test/token-${index}.png`,
+        p: index,
+      }),
+    );
+    serveRangoMetadata({
+      ...RANGO_METADATA,
+      tokens: [...RANGO_METADATA.tokens, ...manyTokens],
+    });
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const sourceTokens = await findSourceTokens();
+    expect(
+      sourceTokens.map(({ blockchain, address }) => ({
+        blockchain,
+        address,
+      })),
+    ).toEqual([
+      { blockchain: 'ETH', address: ETH_USDC.a },
+      { blockchain: 'ETH', address: null },
+      { blockchain: 'SOLANA', address: null },
+      { blockchain: 'TON', address: null },
     ]);
   });
 
@@ -683,6 +878,39 @@ describe('xStocks coverage', () => {
     ).toEqual([{ address: checksumAddress, is_listed: true }]);
   });
 
+  test("records a listed row's Listed Token address in Rango's casing, and no address on an unlisted row", async () => {
+    serveRangoMetadata(buildStockMetadata([], [ETH_AAPLX]));
+    const checksumAddress = '0x9D275685DC284C8EB1C79F6ABA7A63DC75EC890A';
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(checksumAddress),
+        ]),
+        buildXStocksAsset(TSLAX_ID, 'TSLAx', [
+          buildEthereumDeployment(TSLAX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const { rows } = await pglite.query(
+      `select asset_id, is_listed, listed_token_address
+       from stock_coverage order by is_listed desc`,
+    );
+    expect(rows).toEqual([
+      {
+        asset_id: AAPLX_ID,
+        is_listed: true,
+        listed_token_address: AAPLX_EVM_ADDRESS,
+      },
+      { asset_id: TSLAX_ID, is_listed: false, listed_token_address: null },
+    ]);
+  });
+
   test('records each chain of a multi-chain asset with its Rango Price, symbol, decimals and logo, at the Stock List fetch', async () => {
     serveRangoMetadata(
       buildStockMetadata(
@@ -756,6 +984,312 @@ describe('xStocks coverage', () => {
         rango_logo: null,
       },
     ]);
+  });
+
+  test('stores no source_token row for a Listed xStocks Stock Token', async () => {
+    serveRangoMetadata(
+      buildStockMetadata(
+        [],
+        [ETH_AAPLX, { ...ETH_AAPLX, a: NVDAX_EVM_ADDRESS, s: 'NVDAx' }],
+      ),
+    );
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+        ]),
+        buildXStocksAsset(TSLAX_ID, 'TSLAx', [
+          buildEthereumDeployment(TSLAX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const tokens = await findSourceTokens();
+    expect(
+      tokens.map(({ blockchain, address }) => ({ blockchain, address })),
+    ).toEqual([
+      { blockchain: 'ETH', address: ETH_USDC.a },
+      { blockchain: 'ETH', address: null },
+      { blockchain: 'SOLANA', address: null },
+      { blockchain: 'TON', address: null },
+    ]);
+  });
+});
+
+const FIRST_RUN_TIME = '2026-11-14T02:05:00.000Z';
+const SECOND_RUN_TIME = '2026-11-15T02:05:00.000Z';
+const REPRICED_ETH_PRICE = 3_120.5;
+const RENAMED_USDC_DECIMALS = 8;
+const RENAMED_ETH_DECIMALS = 12;
+const IMPOSTOR_ETH_USDC_ADDRESS = '0x00000000000000000000000000000000000ab1e5';
+const ETH_USDC_CHECKSUM_ADDRESS = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
+const SOLANA_USDC = {
+  b: 'SOLANA',
+  a: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  s: 'USDC',
+  d: 6,
+  i: 'https://rango.test/usdc.png',
+  p: 1,
+} satisfies CompactToken;
+
+function buildMetadataWithTokens(
+  tokens: ReadonlyArray<CompactToken>,
+): JsonBodyType {
+  return { ...RANGO_METADATA, tokens };
+}
+
+describe('the current source tokens', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(FIRST_RUN_TIME);
+    serveXStocksStockList([
+      [
+        buildXStocksAsset(AAPLX_ID, 'AAPLx', [
+          buildEthereumDeployment(AAPLX_EVM_ADDRESS),
+        ]),
+      ],
+    ]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('overwrites every value of a token on the next Run, including a null Rango Price, keeping one row per token', async () => {
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN, ETH_USDC]));
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+    vi.setSystemTime(SECOND_RUN_TIME);
+    serveRangoMetadata(
+      buildMetadataWithTokens([
+        {
+          b: 'ETH',
+          s: 'ETH2',
+          d: RENAMED_ETH_DECIMALS,
+          i: 'https://rango.test/eth.png',
+          p: REPRICED_ETH_PRICE,
+        },
+        {
+          b: ETH_USDC.b,
+          a: ETH_USDC.a,
+          s: 'USDC2',
+          d: RENAMED_USDC_DECIMALS,
+          i: ETH_USDC.i,
+        },
+      ]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(SECOND_EXECUTION_ID, SECOND_SCHEDULED_AT),
+      buildMessageMetadata(),
+    );
+
+    expect(await findSourceTokens()).toEqual([
+      {
+        blockchain: 'ETH',
+        address: ETH_USDC.a,
+        symbol: 'USDC2',
+        decimals: RENAMED_USDC_DECIMALS,
+        rango_price: null,
+        source: 'rango',
+        fetched_at: new Date(SECOND_RUN_TIME),
+      },
+      {
+        blockchain: 'ETH',
+        address: null,
+        symbol: 'ETH2',
+        decimals: RENAMED_ETH_DECIMALS,
+        rango_price: REPRICED_ETH_PRICE,
+        source: 'rango',
+        fetched_at: new Date(SECOND_RUN_TIME),
+      },
+    ]);
+  });
+
+  test('deletes a token missing from the next payload in that same Run', async () => {
+    serveRangoMetadata(
+      buildMetadataWithTokens([ETH_NATIVE_COIN, SOLANA_NATIVE_COIN, ETH_USDC]),
+    );
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+    vi.setSystemTime(SECOND_RUN_TIME);
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN]));
+
+    await recordCoverageRun(
+      buildScheduleMessage(SECOND_EXECUTION_ID, SECOND_SCHEDULED_AT),
+      buildMessageMetadata(),
+    );
+
+    const sourceTokens = await findSourceTokens();
+    expect(
+      sourceTokens.map(({ blockchain, address, fetched_at }) => ({
+        blockchain,
+        address,
+        fetched_at,
+      })),
+    ).toEqual([
+      {
+        blockchain: 'ETH',
+        address: null,
+        fetched_at: new Date(SECOND_RUN_TIME),
+      },
+    ]);
+  });
+
+  test('deletes a Listed Token row an earlier Run stored', async () => {
+    await insertListedTokenSourceToken(new Date(FIRST_RUN_TIME));
+    vi.setSystemTime(SECOND_RUN_TIME);
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN, ETH_AAPLX]));
+
+    await recordCoverageRun(
+      buildScheduleMessage(SECOND_EXECUTION_ID, SECOND_SCHEDULED_AT),
+      buildMessageMetadata(),
+    );
+
+    expect(
+      (await findSourceTokens()).map(({ blockchain, address }) => ({
+        blockchain,
+        address,
+      })),
+    ).toEqual([{ blockchain: 'ETH', address: null }]);
+  });
+
+  test("leaves the source tokens unchanged when a duplicate Delivery fails on the run's primary key", async () => {
+    const message = buildScheduleMessage(FIRST_EXECUTION_ID);
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN, ETH_USDC]));
+    await recordCoverageRun(message, buildMessageMetadata());
+    const sourceTokensAfterFirstDelivery = await findSourceTokens();
+    vi.setSystemTime(SECOND_RUN_TIME);
+    serveRangoMetadata(
+      buildMetadataWithTokens([{ ...ETH_NATIVE_COIN, p: REPRICED_ETH_PRICE }]),
+    );
+
+    await expect(
+      recordCoverageRun(message, buildMessageMetadata()),
+    ).rejects.toMatchObject({ constraint: 'run_pkey' });
+
+    expect(await findSourceTokens()).toEqual(sourceTokensAfterFirstDelivery);
+  });
+
+  test('completes the Run and empties the source tokens when the payload selects no token', async () => {
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN, ETH_USDC]));
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+    vi.setSystemTime(SECOND_RUN_TIME);
+    serveRangoMetadata(buildMetadataWithTokens([ETH_AAPLX]));
+
+    await recordCoverageRun(
+      buildScheduleMessage(SECOND_EXECUTION_ID, SECOND_SCHEDULED_AT),
+      buildMessageMetadata(),
+    );
+
+    expect((await findAllRuns()).map((run) => run.id)).toEqual([
+      FIRST_EXECUTION_ID,
+      SECOND_EXECUTION_ID,
+    ]);
+    expect(await findSourceTokens()).toEqual([]);
+  });
+});
+
+describe('the Stablecoins', () => {
+  test('stores the Stablecoin at its known address and not a same-symbol token elsewhere on its chain', async () => {
+    serveRangoMetadata(
+      buildMetadataWithTokens([
+        ETH_NATIVE_COIN,
+        ETH_USDC,
+        { ...ETH_USDC, a: IMPOSTOR_ETH_USDC_ADDRESS, p: 0.4 },
+      ]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect(
+      (await findSourceTokens()).map(
+        ({ blockchain, address, rango_price }) => ({
+          blockchain,
+          address,
+          rango_price,
+        }),
+      ),
+    ).toEqual([
+      { blockchain: 'ETH', address: ETH_USDC.a, rango_price: 1 },
+      { blockchain: 'ETH', address: null, rango_price: ETH_NATIVE_COIN.p },
+    ]);
+  });
+
+  test('skips a known Stablecoin address missing from the Rango metadata and still records the Run', async () => {
+    serveRangoMetadata(buildMetadataWithTokens([ETH_NATIVE_COIN, ETH_USDC]));
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect((await findAllRuns()).map((run) => run.id)).toEqual([
+      FIRST_EXECUTION_ID,
+    ]);
+    expect(
+      (await findSourceTokens()).map(({ blockchain, address }) => ({
+        blockchain,
+        address,
+      })),
+    ).toEqual([
+      { blockchain: 'ETH', address: ETH_USDC.a },
+      { blockchain: 'ETH', address: null },
+    ]);
+  });
+
+  test("matches an EVM Stablecoin whose address differs only in case, storing Rango's address", async () => {
+    serveRangoMetadata(
+      buildMetadataWithTokens([{ ...ETH_USDC, a: ETH_USDC_CHECKSUM_ADDRESS }]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect(
+      (await findSourceTokens()).map(({ blockchain, address }) => ({
+        blockchain,
+        address,
+      })),
+    ).toEqual([{ blockchain: 'ETH', address: ETH_USDC_CHECKSUM_ADDRESS }]);
+  });
+
+  test('matches a non-EVM Stablecoin address exactly, so a differently cased one is not stored', async () => {
+    serveRangoMetadata(
+      buildMetadataWithTokens([
+        SOLANA_USDC,
+        { ...SOLANA_USDC, a: SOLANA_USDC.a.toLowerCase(), s: 'USDC.LOWER' },
+      ]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    expect(
+      (await findSourceTokens()).map(({ blockchain, address }) => ({
+        blockchain,
+        address,
+      })),
+    ).toEqual([{ blockchain: 'SOLANA', address: SOLANA_USDC.a }]);
   });
 });
 
@@ -939,6 +1473,40 @@ describe('bStocks coverage', () => {
     },
   );
 
+  test('stores no source_token row for a Listed bStocks Stock Token', async () => {
+    serveRangoMetadata(
+      buildStockMetadata(
+        [ENABLED_BSC],
+        [
+          BSC_TSLAB,
+          UNPRICED_BSC_BRKBB,
+          { ...BSC_TSLAB, a: LOOK_ALIKE_BSC_ADDRESS },
+        ],
+      ),
+    );
+    serveBStocksStockList(
+      buildBStocksStockList([
+        buildBStocksAsset(TSLAB_CODE, 'TSLA', TSLAB_BSC_ADDRESS),
+        buildBStocksAsset(BRKBB_CODE, 'BRK.B', BRKBB_BSC_ADDRESS),
+      ]),
+    );
+
+    await recordCoverageRun(
+      buildScheduleMessage(FIRST_EXECUTION_ID),
+      buildMessageMetadata(),
+    );
+
+    const tokens = await findSourceTokens();
+    expect(
+      tokens.map(({ blockchain, address }) => ({ blockchain, address })),
+    ).toEqual([
+      { blockchain: 'ETH', address: ETH_USDC.a },
+      { blockchain: 'ETH', address: null },
+      { blockchain: 'SOLANA', address: null },
+      { blockchain: 'TON', address: null },
+    ]);
+  });
+
   test('fails the run without recording it when a bStocks deployment is on an unmapped network', async () => {
     serveBStocksStockList(
       buildBStocksStockList([
@@ -1109,7 +1677,9 @@ function serveSlowSource(url: string): void {
 
 async function findFetchedAtMs(source: string): Promise<number> {
   const { rows } = await pglite.query<{ fetched_at: Date }>(
-    'select fetched_at from stock_coverage where source = $1',
+    `select fetched_at from stock_coverage where source = $1
+     union
+     select fetched_at from source_token where source = $1`,
     [source],
   );
 
@@ -1117,11 +1687,12 @@ async function findFetchedAtMs(source: string): Promise<number> {
 }
 
 const SLOW_SOURCE_CASES: ReadonlyArray<[string, string, string, string]> = [
+  ['Rango metadata', RANGO_METADATA_URL, 'rango', 'xstocks'],
   ['xStocks Stock List', XSTOCKS_ASSETS_URL, 'xstocks', 'bstocks'],
-  ['bStocks Stock List', BSTOCKS_TOKENISED_ASSETS_URL, 'bstocks', 'xstocks'],
+  ['bStocks Stock List', BSTOCKS_TOKENISED_ASSETS_URL, 'bstocks', 'rango'],
 ];
 
-describe('the fetched_at of each Stock List', () => {
+describe('the fetched_at of each source', () => {
   test.each(SLOW_SOURCE_CASES)(
     'is later for the %s when that source answers last',
     async (_, slowSourceUrl, slowSource, fastSource) => {

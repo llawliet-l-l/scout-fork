@@ -3,7 +3,8 @@ import type { StoredRun } from 'src/test-utils/types';
 
 import { drizzle } from 'drizzle-orm/pglite';
 
-import { run, stockCoverage } from 'src/services/database/mod';
+import { RANGO_SOURCE } from 'src/constants/mod';
+import { run, sourceToken, stockCoverage } from 'src/services/database/mod';
 
 type CoverageRunSeed = Pick<StoredRun, 'id'> & {
   scheduledAt: string;
@@ -24,9 +25,18 @@ type StockTokenSeed = Pick<
   Partial<
     Pick<
       typeof stockCoverage.$inferSelect,
-      'issuerSymbol' | 'rangoSymbol' | 'rangoDecimals' | 'rangoLogo'
+      | 'issuerSymbol'
+      | 'listedTokenAddress'
+      | 'rangoSymbol'
+      | 'rangoDecimals'
+      | 'rangoLogo'
     >
   >;
+
+type NativeCoinSeed = Pick<
+  typeof sourceToken.$inferSelect,
+  'blockchain' | 'symbol' | 'decimals' | 'rangoPrice'
+>;
 
 export async function storeCoverageRun(
   pglite: PGlite,
@@ -56,6 +66,23 @@ export async function storeStockTokens(
         issuerSymbol: stockToken.issuerSymbol ?? stockToken.assetId,
         coverageRunId: coverageRun.id,
         source: stockToken.stockIssuer,
+        fetchedAt: coverageRun.executedAt,
+      })),
+    );
+}
+
+export async function storeNativeCoins(
+  pglite: PGlite,
+  coverageRun: StoredRun,
+  nativeCoins: NativeCoinSeed[],
+): Promise<void> {
+  await drizzle({ client: pglite })
+    .insert(sourceToken)
+    .values(
+      nativeCoins.map((nativeCoin) => ({
+        ...nativeCoin,
+        address: null,
+        source: RANGO_SOURCE,
         fetchedAt: coverageRun.executedAt,
       })),
     );
